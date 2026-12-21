@@ -1,0 +1,387 @@
+﻿{
+    "name":  "Create Seerr Media Request v2.1",
+    "description":  "JellyBot 2.1 · Create Seerr Media Request v2.1 · JellyBot v2.1 modular n8n workflow.",
+    "nodes":  [
+                  {
+                      "id":  "824c7984-85c1-4474-bef1-1818820ee235",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       0,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "inputSource":  "workflowInputs",
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "seerrUserId",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "seerrUrl",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "mediaType",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "tmdbId",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "season",
+                                                                                   "type":  "number"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "forceApprove",
+                                                                                   "type":  "boolean"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "useBonusCredit",
+                                                                                   "type":  "boolean"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "4aa010dc-26ec-41e8-a17c-7337eefe2454",
+                      "name":  "Fetch Seerr User Quota",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       224,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ `${$(\u0027When Executed by Another Workflow\u0027).first().json.seerrUrl.replace(/\\/$/, \u0027\u0027)}/api/v1/user/${encodeURIComponent($(\u0027When Executed by Another Workflow\u0027).first().json.seerrUserId)}/quota` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SEERR_CREDENTIAL_ID",
+                                                                 "name":  "Seer API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "d709ed01-ab78-4313-a541-a26bb5eed597",
+                      "name":  "Quota Allows Request",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       448,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-seerr-quota-ok",
+                                                                                   "leftValue":  "={{ (() =\u003e {\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const r = $(\u0027Fetch Seerr User Quota\u0027).first().json || {};\n  if (r.error || Number(r.statusCode) \u003c 200 || Number(r.statusCode) \u003e= 300 || !r.body) return false;\n  const q = inp.mediaType === \u0027tv\u0027 ? r.body.tv : r.body.movie;\n  if (!q) return true;\n  const hasLimit = q.limit !== null \u0026\u0026 q.limit !== undefined \u0026\u0026 Number(q.limit) \u003e 0;\n  const normalAllowed = hasLimit ? (!q.restricted \u0026\u0026 Number(q.remaining ?? 0) \u003e 0) : !q.restricted;\n  if (normalAllowed) return true;\n  // Permite 1 película extra cuando el usuario tiene vale de reciclaje (5 puntos)\n  return inp.mediaType === \u0027movie\u0027 \u0026\u0026 Boolean(inp.useBonusCredit);\n})() }}",
+                                                                                   "operator":  {
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true,
+                                                                                                    "type":  "boolean"
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "50f81335-9109-4053-a638-87a78d72afa0",
+                      "name":  "Submit Seerr Request",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1120,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{ `${$(\u0027When Executed by Another Workflow\u0027).first().json.seerrUrl.replace(/\\/$/, \u0027\u0027)}/api/v1/request` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "sendBody":  true,
+                                         "contentType":  "json",
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={{ (() =\u003e {\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const qResp = $(\u0027Fetch Seerr User Quota\u0027).first().json?.body || {};\n  const mediaType = inp.mediaType === \u0027tv\u0027 ? \u0027tv\u0027 : \u0027movie\u0027;\n  const q = mediaType === \u0027tv\u0027 ? qResp.tv : qResp.movie;\n  const hasLimit = q \u0026\u0026 q.limit !== null \u0026\u0026 q.limit !== undefined \u0026\u0026 Number(q.limit) \u003e 0;\n  const normalBlocked = Boolean(q?.restricted) || (hasLimit \u0026\u0026 Number(q?.remaining ?? 0) \u003c= 0);\n  const usingBonus = mediaType === \u0027movie\u0027 \u0026\u0026 Boolean(inp.useBonusCredit) \u0026\u0026 normalBlocked;\n  // Opción B aprobada: si el invitado canjea vale de película extra (5 pts reciclaje) con cuota Seerr en 0,\n  // envía la solicitud a Seerr con userId admin (1) para no afectar su ventana móvil de 7 días;\n  // JellyBot v2.1 registra la fila a nombre del invitado con sus 3 días de vigencia y descuenta el vale.\n  const payload = {\n    mediaType,\n    mediaId: Number(inp.tmdbId),\n    userId: usingBonus ? 1 : Number(inp.seerrUserId),\n    is4k: false\n  };\n  if (mediaType === \u0027tv\u0027) {\n    const s = Math.max(1, Math.floor(Number(inp.season) || 1));\n    payload.seasons = [s];\n  }\n  return JSON.stringify(payload);\n})() }}",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  15000
+                                                     }
+                                     },
+                      "notes":  "2.1 · La identidad corresponde siempre al solicitante. Seerr puede rechazar un vale si no hay cuota. No descontar en errores.",
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SEERR_CREDENTIAL_ID",
+                                                                 "name":  "Seer API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "71def178-1ac3-4f35-8011-eeeaa188debb",
+                      "name":  "Return Seerr Request Result",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       1344,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const qResp = $(\u0027Fetch Seerr User Quota\u0027).first().json?.body || {};\n  const mediaType = inp.mediaType === \u0027tv\u0027 ? \u0027tv\u0027 : \u0027movie\u0027;\n  const q = mediaType === \u0027tv\u0027 ? qResp.tv : qResp.movie;\n  const r = $(\u0027Submit Seerr Request\u0027).first().json || {};\n  const code = Number(r.statusCode) || 0;\n  const hasLimit = q \u0026\u0026 q.limit !== null \u0026\u0026 q.limit !== undefined \u0026\u0026 Number(q.limit) \u003e 0;\n  const normalBlocked = Boolean(q?.restricted) || (hasLimit \u0026\u0026 Number(q?.remaining ?? 0) \u003c= 0);\n  const usedBonusCredit = mediaType === \u0027movie\u0027 \u0026\u0026 Boolean(inp.useBonusCredit) \u0026\u0026 normalBlocked;\n  if (!r.error \u0026\u0026 code \u003e= 200 \u0026\u0026 code \u003c 300) {\n    const b = r.body || {};\n    return {\n      ok: true,\n      needsApproval: false,\n      usedBonusCredit,\n      reason: \u0027\u0027,\n      requestId: String(b.id || \u0027\u0027),\n      requestStatus: Number(b.status) === 2 ? \u0027approved\u0027 : \u0027pending\u0027,\n      limit: hasLimit ? Number(q.limit) : null,\n      days: hasLimit \u0026\u0026 q.days ? Number(q.days) : null,\n      remaining: hasLimit ? Math.max(0, Number(q.remaining ?? 1) - (usedBonusCredit ? 0 : 1)) : null\n    };\n  }\n  const reason = code === 409 ? \u0027already_requested\u0027 : (code === 403 ? \u0027no_permission\u0027 : (code === 404 ? \u0027not_found\u0027 : \u0027seerr_unavailable\u0027));\n  return {\n    ok: false,\n    needsApproval: false,\n    usedBonusCredit: false,\n    reason,\n    requestId: \u0027\u0027,\n    requestStatus: \u0027\u0027,\n    limit: hasLimit ? Number(q.limit) : null,\n    days: hasLimit \u0026\u0026 q.days ? Number(q.days) : null,\n    remaining: hasLimit ? Number(q.remaining ?? 0) : null,\n    detail: String(r.body?.message || r.error?.message || \u0027\u0027)\n  };\n})() }}",
+                                         "mode":  "raw"
+                                     }
+                  },
+                  {
+                      "id":  "e02c37d0-4dd2-467b-8e54-65b35e2dcc66",
+                      "name":  "Return Quota Blocked",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       672,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e { const inp = $(\u0027When Executed by Another Workflow\u0027).first().json; const r = $(\u0027Fetch Seerr User Quota\u0027).first().json || {}; const ok = !r.error \u0026\u0026 Number(r.statusCode) \u003e= 200 \u0026\u0026 Number(r.statusCode) \u003c 300 \u0026\u0026 Boolean(r.body); if (!ok) { return { ok: false, needsApproval: false, reason: \u0027seerr_unavailable\u0027, requestId: \u0027\u0027, requestStatus: \u0027\u0027, limit: null, days: null, remaining: null }; } const q = inp.mediaType === \u0027tv\u0027 ? r.body.tv : r.body.movie; return { ok: false, needsApproval: false, reason: \u0027quota_exceeded\u0027, requestId: \u0027\u0027, requestStatus: \u0027\u0027, limit: q?.limit ?? null, days: q?.days ?? null, remaining: Number(q?.remaining ?? 0) }; })() }}",
+                                         "mode":  "raw"
+                                     }
+                  },
+                  {
+                      "id":  "dcfb1d40-2af3-4bba-aa2b-55a4727ea0da",
+                      "name":  "Fetch Seerr User Permissions",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       672,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "method":  "GET",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     },
+                                         "url":  "={{ `${$(\u0027When Executed by Another Workflow\u0027).first().json.seerrUrl.replace(/\\/$/, \u0027\u0027)}/api/v1/user/${encodeURIComponent($(\u0027When Executed by Another Workflow\u0027).first().json.seerrUserId)}` }}"
+                                     },
+                      "notes":  "Reads target Seerr user bitmask permissions to enforce real AUTO_APPROVE rules despite Seerr API key auto-approval behavior (#4324).",
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SEERR_CREDENTIAL_ID",
+                                                                 "name":  "Seer API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "91a2ed8d-ca73-4be4-8890-38500666ca3e",
+                      "name":  "Can Submit Directly to Seerr",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       896,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-seerr-auto-approve",
+                                                                                   "leftValue":  "={{ (() =\u003e {\n  // Admin o aprobación manual previa (forceApprove) omite el check de AUTO_APPROVE\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  if (Boolean(inp.forceApprove)) return true;\n  const r = $(\u0027Fetch Seerr User Permissions\u0027).first().json || {};\n  const code = Number(r.statusCode) || 0;\n  const perms = Number(r.body?.permissions);\n  // Si no se pueden leer permisos reales en Seerr, fail-closed (requiere aprobación admin)\n  if (r.error || code \u003c 200 || code \u003e= 300 || !Number.isFinite(perms)) return false;\n  const hasPerm = (p, bit) =\u003e (Math.floor(p / bit) % 2) === 1;\n  const isTv = inp.mediaType === \u0027tv\u0027;\n  // Seerr Permission bits: ADMIN=2, MANAGE_REQUESTS=16, REQUEST=32, AUTO_APPROVE=128, AUTO_APPROVE_MOVIE=256, AUTO_APPROVE_TV=512, REQUEST_MOVIE=262144, REQUEST_TV=524288\n  const canRequest = hasPerm(perms, 2) || hasPerm(perms, 32) || (isTv ? hasPerm(perms, 524288) : hasPerm(perms, 262144));\n  const canAutoApprove = hasPerm(perms, 2) || hasPerm(perms, 16) || hasPerm(perms, 128) || (isTv ? hasPerm(perms, 512) : hasPerm(perms, 256));\n  return canRequest \u0026\u0026 canAutoApprove;\n})() }}",
+                                                                                   "operator":  {
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true,
+                                                                                                    "type":  "boolean"
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "3d957b42-787e-4d96-a761-99cd490e2d7b",
+                      "name":  "Return Approval or Permission",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       1120,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  // Distingue entre usuario sin permiso de solicitud (no_permission) y usuario que requiere aprobación admin (needsApproval)\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const qResp = $(\u0027Fetch Seerr User Quota\u0027).first().json?.body || {};\n  const mediaType = inp.mediaType === \u0027tv\u0027 ? \u0027tv\u0027 : \u0027movie\u0027;\n  const q = mediaType === \u0027tv\u0027 ? qResp.tv : qResp.movie;\n  const hasLimit = q \u0026\u0026 q.limit !== null \u0026\u0026 q.limit !== undefined \u0026\u0026 Number(q.limit) \u003e 0;\n  const limit = hasLimit ? Number(q.limit) : null;\n  const days = hasLimit \u0026\u0026 q.days ? Number(q.days) : null;\n  const remaining = hasLimit ? Number(q.remaining ?? 0) : null;\n  const normalBlocked = Boolean(q?.restricted) || (hasLimit \u0026\u0026 Number(q?.remaining ?? 0) \u003c= 0);\n  const usedBonusCredit = mediaType === \u0027movie\u0027 \u0026\u0026 Boolean(inp.useBonusCredit) \u0026\u0026 normalBlocked;\n\n  const r = $(\u0027Fetch Seerr User Permissions\u0027).first().json || {};\n  const code = Number(r.statusCode) || 0;\n  const perms = Number(r.body?.permissions);\n  const hasPerm = (p, bit) =\u003e (Math.floor(p / bit) % 2) === 1;\n  const isTv = mediaType === \u0027tv\u0027;\n\n  if (!r.error \u0026\u0026 code \u003e= 200 \u0026\u0026 code \u003c 300 \u0026\u0026 Number.isFinite(perms)) {\n    const canRequest = hasPerm(perms, 2) || hasPerm(perms, 32) || (isTv ? hasPerm(perms, 524288) : hasPerm(perms, 262144));\n    if (!canRequest) {\n      return { ok: false, needsApproval: false, usedBonusCredit: false, reason: \u0027no_permission\u0027, requestId: \u0027\u0027, requestStatus: \u0027\u0027, limit, days, remaining };\n    }\n  }\n  return { ok: true, needsApproval: true, usedBonusCredit, reason: \u0027needs_approval\u0027, requestId: \u0027\u0027, requestStatus: \u0027pending_approval\u0027, limit, days, remaining };\n})() }}",
+                                         "mode":  "raw"
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Fetch Seerr User Quota",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Fetch Seerr User Quota":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Quota Allows Request",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Quota Allows Request":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Fetch Seerr User Permissions",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ],
+                                                                  [
+                                                                      {
+                                                                          "node":  "Return Quota Blocked",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Submit Seerr Request":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Return Seerr Request Result",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Fetch Seerr User Permissions":  {
+                                                             "main":  [
+                                                                          [
+                                                                              {
+                                                                                  "node":  "Can Submit Directly to Seerr",
+                                                                                  "type":  "main",
+                                                                                  "index":  0
+                                                                              }
+                                                                          ]
+                                                                      ]
+                                                         },
+                        "Can Submit Directly to Seerr":  {
+                                                             "main":  [
+                                                                          [
+                                                                              {
+                                                                                  "node":  "Submit Seerr Request",
+                                                                                  "type":  "main",
+                                                                                  "index":  0
+                                                                              }
+                                                                          ],
+                                                                          [
+                                                                              {
+                                                                                  "node":  "Return Approval or Permission",
+                                                                                  "type":  "main",
+                                                                                  "index":  0
+                                                                              }
+                                                                          ]
+                                                                      ]
+                                                         }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "saveDataSuccessExecution":  "none",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "timezone":  "America/Mexico_City"
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "ede74ca9-951f-4c02-9f3a-727b35920634",
+                           "name":  "Check quota, permissions \u0026 submit",
+                           "nodeNames":  [
+                                             "Fetch Seerr User Quota",
+                                             "Quota Allows Request",
+                                             "Return Quota Blocked",
+                                             "Fetch Seerr User Permissions",
+                                             "Can Submit Directly to Seerr",
+                                             "Return Approval or Permission",
+                                             "Submit Seerr Request",
+                                             "Return Seerr Request Result"
+                                         ],
+                           "description":  "Verifies live Seerr quota and user AUTO_APPROVE permissions; submits directly or returns needsApproval for admin review."
+                       }
+                   ],
+    "tags":  [
+                 "subworkflow",
+                 "seerr",
+                 "jellybot2.1"
+             ]
+}

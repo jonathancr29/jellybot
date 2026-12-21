@@ -1,0 +1,243 @@
+﻿{
+    "name":  "Query Jellyfin Library v2.1",
+    "description":  "JellyBot 2.1 · Query Jellyfin Library v2.1 · JellyBot v2.1 modular n8n workflow.",
+    "nodes":  [
+                  {
+                      "id":  "e287345d-eb06-4e14-9678-6dde4840194d",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       0,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "inputSource":  "workflowInputs",
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "action",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "mediaType",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "searchTerm",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "genre",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "sortBy",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "watchFilter",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "limit",
+                                                                                   "type":  "number"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "jellyfinUserId",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "jellyfinUrl",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "jellyfinPublicUrl",
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "9be832df-9590-403e-ab9c-d6e99ca866e0",
+                      "name":  "Is Counts Request?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       224,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  false,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-is-counts",
+                                                                                   "leftValue":  "={{ String($(\u0027When Executed by Another Workflow\u0027).first().json.action || \u0027\u0027).trim().toLowerCase() }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "string",
+                                                                                                    "operation":  "equals"
+                                                                                                },
+                                                                                   "rightValue":  "counts"
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "1dd99820-776f-464d-be05-9676f59b04f5",
+                      "name":  "Fetch Library Counts",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       448,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ `${String($(\u0027When Executed by Another Workflow\u0027).first().json.jellyfinUrl || \u0027http://YOUR_JELLYFIN_HOST:8096\u0027).replace(/\\/+$/, \u0027\u0027)}/Items/Counts` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  5000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "ca1b4f1f-59ec-42d9-bb8e-ce009b0f0f73",
+                      "name":  "Return Counts",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.5,
+                      "position":  [
+                                       672,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  const resp = $(\u0027Fetch Library Counts\u0027).first().json || {};\n  if (resp?.error || (typeof resp?.MovieCount !== \u0027number\u0027 \u0026\u0026 typeof resp?.SeriesCount !== \u0027number\u0027)) {\n    return { ok: false, action: \u0027counts\u0027, error: \u0027jellyfin_unreachable\u0027 };\n  }\n  return {\n    ok: true,\n    action: \u0027counts\u0027,\n    movieCount: Number(resp.MovieCount) || 0,\n    seriesCount: Number(resp.SeriesCount) || 0\n  };\n})() }}"
+                                     }
+                  },
+                  {
+                      "id":  "bd4d77df-0c7c-4a65-b89f-44cd0d75b1c6",
+                      "name":  "Fetch Library Items",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       448,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ (() =\u003e {\n  // Construye consulta flexible en Jellyfin con filtro nativo de Genres (ES/EN con |) para recomendaciones certeras\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const baseUrl = String(inp.jellyfinUrl || \u0027http://YOUR_JELLYFIN_HOST:8096\u0027).replace(/\\/+$/, \u0027\u0027);\n  const action = String(inp.action || \u0027list\u0027).trim().toLowerCase();\n  const mt = String(inp.mediaType || \u0027all\u0027).trim().toLowerCase();\n  const types = mt === \u0027movie\u0027 ? \u0027Movie\u0027 : (mt === \u0027tv\u0027 ? \u0027Series\u0027 : \u0027Movie,Series\u0027);\n  const jfId = String(inp.jellyfinUserId || \u0027\u0027).trim();\n  const wf = String(inp.watchFilter || \u0027all\u0027).trim().toLowerCase();\n  const sortBy = String(inp.sortBy || \u0027alphabetical\u0027).trim().toLowerCase();\n  const searchTerm = String(inp.searchTerm || \u0027\u0027).trim();\n  const genre = String(inp.genre || \u0027\u0027).trim();\n\n  const rawLimit = Number(inp.limit);\n  let limit = 20;\n  if (action === \u0027recommend_candidates\u0027) {\n    limit = 35;\n  } else if (Number.isFinite(rawLimit) \u0026\u0026 rawLimit \u003e= 1) {\n    limit = Math.min(25, Math.floor(rawLimit));\n  } else if (sortBy === \u0027date_added\u0027 || sortBy === \u0027release_date\u0027 || action === \u0027search\u0027) {\n    limit = 10;\n  }\n\n  const params = [\n    \u0027Recursive=true\u0027,\n    `IncludeItemTypes=${types}`,\n    \u0027Fields=ProviderIds,Genres,Overview,CommunityRating,ProductionYear,UserData,OriginalTitle\u0027,\n    \u0027enableImages=false\u0027,\n    `Limit=${limit}`\n  ];\n  if (jfId) params.push(`userId=${encodeURIComponent(jfId)}`);\n  if (jfId \u0026\u0026 (wf === \u0027watched\u0027)) params.push(\u0027IsPlayed=true\u0027);\n  else if (jfId \u0026\u0026 (wf === \u0027unwatched\u0027 || action === \u0027recommend_candidates\u0027)) params.push(\u0027IsPlayed=false\u0027);\n\n  // Filtro nativo por género en Jellyfin (sinónimos ES|EN para cubrir metadatos en ambos idiomas)\n  if (genre) {\n    const norm = (s) =\u003e String(s || \u0027\u0027).toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027).trim();\n    const g = norm(genre);\n    const map = {\n      terror: \u0027Terror|Horror\u0027,\n      horror: \u0027Terror|Horror\u0027,\n      miedo: \u0027Terror|Horror\u0027,\n      comedia: \u0027Comedia|Comedy\u0027,\n      comedy: \u0027Comedia|Comedy\u0027,\n      accion: \u0027Acción|Action\u0027,\n      action: \u0027Acción|Action\u0027,\n      aventura: \u0027Aventura|Adventure\u0027,\n      adventure: \u0027Aventura|Adventure\u0027,\n      \u0027ciencia ficcion\u0027: \u0027Ciencia ficción|Science Fiction|Sci-Fi\u0027,\n      \u0027science fiction\u0027: \u0027Ciencia ficción|Science Fiction|Sci-Fi\u0027,\n      \u0027sci-fi\u0027: \u0027Ciencia ficción|Science Fiction|Sci-Fi\u0027,\n      scifi: \u0027Ciencia ficción|Science Fiction|Sci-Fi\u0027,\n      animacion: \u0027Animación|Animation\u0027,\n      animation: \u0027Animación|Animation\u0027,\n      fantasia: \u0027Fantasía|Fantasy\u0027,\n      fantasy: \u0027Fantasía|Fantasy\u0027,\n      suspenso: \u0027Suspenso|Thriller\u0027,\n      thriller: \u0027Suspenso|Thriller\u0027,\n      misterio: \u0027Misterio|Mystery\u0027,\n      mystery: \u0027Misterio|Mystery\u0027,\n      crimen: \u0027Crimen|Crime\u0027,\n      crime: \u0027Crimen|Crime\u0027,\n      documental: \u0027Documental|Documentary\u0027,\n      documentary: \u0027Documental|Documentary\u0027,\n      belica: \u0027Bélica|War\u0027,\n      guerra: \u0027Bélica|War\u0027,\n      war: \u0027Bélica|War\u0027,\n      familia: \u0027Familia|Family\u0027,\n      familiar: \u0027Familia|Family\u0027,\n      family: \u0027Familia|Family\u0027,\n      romance: \u0027Romance\u0027,\n      romantica: \u0027Romance\u0027,\n      drama: \u0027Drama\u0027,\n      musica: \u0027Música|Music\u0027,\n      western: \u0027Western\u0027\n    };\n    const genresParam = map[g] || genre;\n    params.push(`Genres=${encodeURIComponent(genresParam)}`);\n  }\n\n  if (action === \u0027search\u0027 \u0026\u0026 searchTerm) {\n    params.push(`SearchTerm=${encodeURIComponent(searchTerm)}`);\n    params.push(\u0027SortBy=SortName\u0026SortOrder=Ascending\u0027);\n  } else if (action === \u0027recommend_candidates\u0027 || sortBy === \u0027random\u0027) {\n    params.push(\u0027SortBy=Random\u0027);\n  } else if (wf === \u0027watched\u0027 \u0026\u0026 jfId) {\n    params.push(\u0027SortBy=DatePlayed\u0026SortOrder=Descending\u0027);\n  } else if (sortBy === \u0027date_added\u0027) {\n    params.push(\u0027SortBy=DateCreated\u0026SortOrder=Descending\u0027);\n  } else if (sortBy === \u0027release_date\u0027) {\n    params.push(\u0027SortBy=PremiereDate,ProductionYear\u0026SortOrder=Descending\u0027);\n  } else {\n    params.push(\u0027SortBy=SortName\u0026SortOrder=Ascending\u0027);\n  }\n\n  return `${baseUrl}/Items?${params.join(\u0027\u0026\u0027)}`;\n})() }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  8000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "9994e782-120b-40c8-8e04-c1df6c91c411",
+                      "name":  "Return Library Items",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.5,
+                      "position":  [
+                                       672,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const resp = $(\u0027Fetch Library Items\u0027).first().json || {};\n  const jfId = String(inp.jellyfinUserId || \u0027\u0027).trim();\n  const linked = Boolean(jfId);\n  const publicUrl = String(inp.jellyfinPublicUrl || \u0027https://jellyfin.example.com\u0027).replace(/\\/+$/, \u0027\u0027);\n  const action = String(inp.action || \u0027list\u0027).trim().toLowerCase();\n  const wf = String(inp.watchFilter || \u0027all\u0027).trim().toLowerCase();\n  const genre = String(inp.genre || \u0027\u0027).trim();\n\n  if (resp?.error || !Array.isArray(resp?.Items)) {\n    return { ok: false, action, linked, error: \u0027jellyfin_unreachable\u0027, items: [] };\n  }\n  if ((wf === \u0027watched\u0027 || wf === \u0027unwatched\u0027) \u0026\u0026 !linked \u0026\u0026 action !== \u0027recommend_candidates\u0027) {\n    return { ok: true, action, linked: false, needsAccountLink: true, totalCount: 0, items: [] };\n  }\n\n  const rawItems = resp.Items;\n  const maxOut = action === \u0027recommend_candidates\u0027 ? 30 : 25;\n  const items = rawItems.slice(0, maxOut).map(it =\u003e {\n    const ud = it.UserData || {};\n    const pid = it.ProviderIds || {};\n    if (action === \u0027list\u0027) {\n      return {\n        title: it.Name || \u0027\u0027,\n        year: it.ProductionYear ? String(it.ProductionYear) : \u0027N/D\u0027,\n        mediaType: it.Type === \u0027Series\u0027 ? \u0027tv\u0027 : \u0027movie\u0027,\n        played: linked ? Boolean(ud.Played) : null\n      };\n    }\n    if (action === \u0027recommend_candidates\u0027) {\n      return {\n        title: it.Name || \u0027\u0027,\n        year: it.ProductionYear ? String(it.ProductionYear) : \u0027N/D\u0027,\n        mediaType: it.Type === \u0027Series\u0027 ? \u0027tv\u0027 : \u0027movie\u0027,\n        genres: Array.isArray(it.Genres) ? it.Genres.slice(0, 3) : [],\n        rating: it.CommunityRating ? Number(Number(it.CommunityRating).toFixed(1)) : null,\n        overview: String(it.Overview || \u0027\u0027).replace(/\\s+/g, \u0027 \u0027).trim().slice(0, 120)\n      };\n    }\n    return {\n      title: it.Name || \u0027\u0027,\n      originalTitle: it.OriginalTitle || \u0027\u0027,\n      year: it.ProductionYear ? String(it.ProductionYear) : \u0027N/D\u0027,\n      mediaType: it.Type === \u0027Series\u0027 ? \u0027tv\u0027 : \u0027movie\u0027,\n      tmdbId: String(pid.Tmdb || pid.tmdb || \u0027\u0027),\n      genres: Array.isArray(it.Genres) ? it.Genres.slice(0, 3) : [],\n      rating: it.CommunityRating ? Number(Number(it.CommunityRating).toFixed(1)) : null,\n      played: linked ? Boolean(ud.Played) : null,\n      unplayedEpisodes: linked \u0026\u0026 it.Type === \u0027Series\u0027 ? (Number(ud.UnplayedItemCount) || 0) : null,\n      overview: String(it.Overview || \u0027\u0027).replace(/\\s+/g, \u0027 \u0027).trim().slice(0, 120),\n      jellyfinUrl: it.Id ? `${publicUrl}/web/index.html#!/details?id=${it.Id}` : \u0027\u0027\n    };\n  });\n\n  const totalCount = Number(resp.TotalRecordCount) || items.length;\n  return {\n    ok: true,\n    action,\n    linked,\n    genre: genre || undefined,\n    totalCount,\n    returnedCount: items.length,\n    hasMore: totalCount \u003e items.length,\n    items\n  };\n})() }}"
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Is Counts Request?",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Is Counts Request?":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "Fetch Library Counts",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Fetch Library Items",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "Fetch Library Counts":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Return Counts",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Fetch Library Items":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Return Library Items",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "saveDataSuccessExecution":  "none",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "timezone":  "America/Mexico_City"
+                 }
+}

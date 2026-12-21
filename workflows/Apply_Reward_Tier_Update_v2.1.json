@@ -1,0 +1,464 @@
+﻿{
+    "name":  "Apply Reward Tier Update v2.1",
+    "description":  "Reusable sub-workflow for JellyBot 2.1 recycling reward tiers (Base/Plata/Oro). Applies point deltas or syncs real Seerr quotas safely without overwriting unlimited/higher manual admin quotas.",
+    "nodes":  [
+                  {
+                      "id":  "dfd40111-4dad-439e-9b7d-6f9d47541dbc",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       0,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "mode",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "chatId",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "delta",
+                                                                                   "type":  "number"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "targetTier",
+                                                                                   "type":  "number"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "direction",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "seerrUserId",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "seerrUrl",
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "528aaa64-c386-48f4-9b58-5ee5e28455b9",
+                      "name":  "Load User Row",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       224,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "id",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_USERS"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "chatId",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ String($(\u0027When Executed by Another Workflow\u0027).first().json.chatId || \u0027\u0027) }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "limit":  1
+                                     },
+                      "alwaysOutputData":  true
+                  },
+                  {
+                      "id":  "e96c0cf3-e80d-4f9a-b92c-aa66f3f72bb1",
+                      "name":  "Compute Reward Plan",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       448,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "jsCode":  "// Calcula puntos (0..10), nivel (0=Base, 1=Plata, 2=Oro) y decide si hay que actualizar DB y/o Seerr\nconst TIERS = {\n  0: { tier: 0, label: \u0027🌱 Base\u0027, movieLimit: 1, movieDays: 7, tvLimit: 1, tvDays: 7, summary: \u00271 película / 7 días · 1 temporada / 7 días\u0027 },\n  1: { tier: 1, label: \u0027🥈 Plata\u0027, movieLimit: 2, movieDays: 7, tvLimit: 1, tvDays: 7, summary: \u00272 películas / 7 días · 1 temporada / 7 días\u0027 },\n  2: { tier: 2, label: \u0027🥇 Oro\u0027, movieLimit: 3, movieDays: 7, tvLimit: 2, tvDays: 10, summary: \u00273 películas / 7 días · 2 temporadas / 10 días\u0027 },\n};\nconst tierOf = (p) =\u003e (p \u003e= 10 ? 2 : p \u003e= 5 ? 1 : 0);\n\nconst inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\nconst userRaw = $(\u0027Load User Row\u0027).first()?.json || {};\nconst hasUser = Boolean(userRaw \u0026\u0026 userRaw.chatId);\n\nconst mode = String(inp.mode || \u0027apply_delta\u0027).trim();\nconst chatId = String(inp.chatId || userRaw.chatId || \u0027\u0027).trim();\nconst seerrUrl = String(inp.seerrUrl || \u0027http://YOUR_SEERR_HOST:5055\u0027).replace(/\\/+$/, \u0027\u0027);\nconst seerrUserId = String(inp.seerrUserId || userRaw.seerrUserId || \u0027\u0027).trim();\n\nif (mode === \u0027sync_only\u0027) {\n  const targetTier = Math.max(0, Math.min(2, Math.floor(Number(inp.targetTier) || 0)));\n  const spec = TIERS[targetTier] || TIERS[0];\n  const direction = String(inp.direction || \u0027up\u0027) === \u0027down\u0027 ? \u0027down\u0027 : \u0027up\u0027;\n  const pts = Math.max(0, Math.min(10, Math.floor(Number(userRaw.recyclePoints) || 0)));\n  return [{\n    json: {\n      ok: true,\n      skipped: !seerrUserId,\n      reason: seerrUserId ? \u0027\u0027 : \u0027no_seerr_user\u0027,\n      mode,\n      chatId,\n      seerrUrl,\n      seerrUserId,\n      oldPoints: pts,\n      newPoints: pts,\n      pointsChanged: false,\n      oldTier: targetTier,\n      newTier: targetTier,\n      tierChanged: true,\n      direction,\n      tierLabel: spec.label,\n      tierSummary: spec.summary,\n      spec,\n      needsDbUpdate: false,\n      needsSeerrSync: Boolean(seerrUserId),\n      userName: String(userRaw.userName || \u0027\u0027),\n      jellyfinUserName: String(userRaw.jellyfinUserName || \u0027\u0027),\n    },\n  }];\n}\n\n// mode === \u0027apply_delta\u0027\nconst isAdminOrUnlimited = !hasUser || chatId === \u0027YOUR_ADMIN_TELEGRAM_CHAT_ID\u0027 || Boolean(userRaw.isUnlimited);\nif (isAdminOrUnlimited) {\n  return [{\n    json: {\n      ok: true,\n      skipped: true,\n      reason: hasUser ? \u0027admin_or_unlimited\u0027 : \u0027user_not_found\u0027,\n      mode,\n      chatId,\n      seerrUrl,\n      seerrUserId,\n      oldPoints: 0,\n      newPoints: 0,\n      pointsChanged: false,\n      oldTier: 0,\n      newTier: 0,\n      tierChanged: false,\n      direction: \u0027same\u0027,\n      tierLabel: TIERS[0].label,\n      tierSummary: TIERS[0].summary,\n      spec: TIERS[0],\n      needsDbUpdate: false,\n      needsSeerrSync: false,\n      userName: String(userRaw.userName || \u0027\u0027),\n      jellyfinUserName: String(userRaw.jellyfinUserName || \u0027\u0027),\n    },\n  }];\n}\n\nconst delta = Math.trunc(Number(inp.delta) || 0);\nconst oldPoints = Math.max(0, Math.min(10, Math.floor(Number(userRaw.recyclePoints) || 0)));\nconst newPoints = Math.max(0, Math.min(10, oldPoints + delta));\nconst hasStoredTier = userRaw.rewardTier !== null \u0026\u0026 userRaw.rewardTier !== undefined \u0026\u0026 userRaw.rewardTier !== \u0027\u0027 \u0026\u0026 Number.isFinite(Number(userRaw.rewardTier));\nconst oldTier = hasStoredTier ? Math.max(0, Math.min(2, Math.floor(Number(userRaw.rewardTier)))) : tierOf(oldPoints);\nconst newTier = tierOf(newPoints);\nconst pointsChanged = newPoints !== oldPoints;\nconst tierChanged = newTier !== oldTier;\nconst direction = newTier \u003e oldTier ? \u0027up\u0027 : newTier \u003c oldTier ? \u0027down\u0027 : \u0027same\u0027;\nconst spec = TIERS[newTier] || TIERS[0];\n\nconst needsDbUpdate = pointsChanged || !hasStoredTier || Number(userRaw.rewardTier) !== newTier;\nconst needsSeerrSync = tierChanged \u0026\u0026 Boolean(seerrUserId);\n\nreturn [{\n  json: {\n    ok: true,\n    skipped: false,\n    reason: \u0027\u0027,\n    mode,\n    chatId,\n    seerrUrl,\n    seerrUserId,\n    oldPoints,\n    newPoints,\n    pointsChanged,\n    oldTier,\n    newTier,\n    tierChanged,\n    direction,\n    tierLabel: spec.label,\n    tierSummary: spec.summary,\n    spec,\n    needsDbUpdate,\n    needsSeerrSync,\n    userName: String(userRaw.userName || \u0027\u0027),\n    jellyfinUserName: String(userRaw.jellyfinUserName || \u0027\u0027),\n  },\n}];"
+                                     }
+                  },
+                  {
+                      "id":  "5b80b330-8e59-427a-bb64-6e1dfbe72a84",
+                      "name":  "Needs DB Update?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       672,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "needs-db-update",
+                                                                                   "leftValue":  "={{ $(\u0027Compute Reward Plan\u0027).first().json.needsDbUpdate }}",
+                                                                                   "rightValue":  true,
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ]
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "d397ead5-25cd-4684-8e1f-60ff179d71d5",
+                      "name":  "Save User Reward State",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       896,
+                                       32
+                                   ],
+                      "parameters":  {
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "id",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_USERS"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "chatId",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\u0027Compute Reward Plan\u0027).first().json.chatId }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "value":  {
+                                                                       "recyclePoints":  "={{ $(\u0027Compute Reward Plan\u0027).first().json.newPoints }}",
+                                                                       "rewardTier":  "={{ $(\u0027Compute Reward Plan\u0027).first().json.newTier }}"
+                                                                   },
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "recyclePoints",
+                                                                            "displayName":  "recyclePoints",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "rewardTier",
+                                                                            "displayName":  "rewardTier",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  true
+                                                                        }
+                                                                    ]
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "0bc62067-7808-43a7-8d72-d23380fd6e96",
+                      "name":  "Needs Seerr Sync?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1120,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "needs-seerr-sync",
+                                                                                   "leftValue":  "={{ $(\u0027Compute Reward Plan\u0027).first().json.needsSeerrSync }}",
+                                                                                   "rightValue":  true,
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ]
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "dac6ece2-dd35-4317-a2f6-923a5d542eb6",
+                      "name":  "Read Seerr User Settings",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1344,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ `${$(\u0027Compute Reward Plan\u0027).first().json.seerrUrl}/api/v1/user/${encodeURIComponent($(\u0027Compute Reward Plan\u0027).first().json.seerrUserId)}/settings/main` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SEERR_CREDENTIAL_ID",
+                                                                 "name":  "Seer API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "395827bc-161d-49b6-b6d1-bd355149fe79",
+                      "name":  "Update Seerr User Quota",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1568,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{ `${$(\u0027Compute Reward Plan\u0027).first().json.seerrUrl}/api/v1/user/${encodeURIComponent($(\u0027Compute Reward Plan\u0027).first().json.seerrUserId)}/settings/main` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "sendBody":  true,
+                                         "contentType":  "json",
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={{ (() =\u003e {\n  // Preserva cuotas ilimitadas (0) y nunca rebaja una cuota manual superior al subir de nivel\n  const plan = $(\u0027Compute Reward Plan\u0027).first().json;\n  const spec = plan.spec;\n  const cur = $(\u0027Read Seerr User Settings\u0027).first().json?.body || {};\n  const payload = {\n    username: cur.username ?? null,\n    movieQuotaLimit: cur.movieQuotaLimit ?? null,\n    movieQuotaDays: cur.movieQuotaDays ?? null,\n    tvQuotaLimit: cur.tvQuotaLimit ?? null,\n    tvQuotaDays: cur.tvQuotaDays ?? null,\n  };\n  if (cur.discoverRegion !== undefined) payload.discoverRegion = cur.discoverRegion;\n  if (cur.streamingRegion !== undefined) payload.streamingRegion = cur.streamingRegion;\n  if (cur.originalLanguage !== undefined) payload.originalLanguage = cur.originalLanguage;\n  if (cur.locale !== undefined) payload.locale = cur.locale;\n\n  const curMovLim = cur.movieQuotaLimit;\n  const curMovDays = Number(cur.movieQuotaDays || 7);\n  const movUnlimited = curMovLim === 0;\n  const movHigherManual = plan.direction === \u0027up\u0027 \u0026\u0026 curMovLim !== null \u0026\u0026 curMovLim !== undefined \u0026\u0026 Number(curMovLim) \u003e spec.movieLimit \u0026\u0026 curMovDays \u003c= spec.movieDays;\n  if (!movUnlimited \u0026\u0026 !movHigherManual) {\n    payload.movieQuotaLimit = spec.movieLimit;\n    payload.movieQuotaDays = spec.movieDays;\n  }\n\n  const curTvLim = cur.tvQuotaLimit;\n  const curTvDays = Number(cur.tvQuotaDays || 7);\n  const tvUnlimited = curTvLim === 0;\n  const tvHigherManual = plan.direction === \u0027up\u0027 \u0026\u0026 curTvLim !== null \u0026\u0026 curTvLim !== undefined \u0026\u0026 Number(curTvLim) \u003e spec.tvLimit \u0026\u0026 curTvDays \u003c= spec.tvDays;\n  if (!tvUnlimited \u0026\u0026 !tvHigherManual) {\n    payload.tvQuotaLimit = spec.tvLimit;\n    payload.tvQuotaDays = spec.tvDays;\n  }\n\n  return JSON.stringify(payload);\n})() }}",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SEERR_CREDENTIAL_ID",
+                                                                 "name":  "Seer API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "832a98cd-c505-44fb-9e74-0e015297eaeb",
+                      "name":  "Return Synced Result",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       1792,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  const plan = $(\u0027Compute Reward Plan\u0027).first().json;\n  const resp = $(\u0027Update Seerr User Quota\u0027).first().json || {};\n  const sc = Number(resp.statusCode || 0);\n  return {\n    ok: true,\n    skipped: plan.skipped,\n    oldPoints: plan.oldPoints,\n    newPoints: plan.newPoints,\n    pointsChanged: plan.pointsChanged,\n    oldTier: plan.oldTier,\n    newTier: plan.newTier,\n    tierChanged: plan.tierChanged,\n    direction: plan.direction,\n    tierLabel: plan.tierLabel,\n    tierSummary: plan.tierSummary,\n    seerrSynced: sc \u003e= 200 \u0026\u0026 sc \u003c 300,\n    seerrStatusCode: sc,\n    userName: plan.userName,\n    jellyfinUserName: plan.jellyfinUserName,\n  };\n})() }}"
+                                     }
+                  },
+                  {
+                      "id":  "8f9943ef-2265-40da-b4ab-c92b28a37a3b",
+                      "name":  "Return Local Result",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       1344,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  const plan = $(\u0027Compute Reward Plan\u0027).first().json;\n  return {\n    ok: true,\n    skipped: plan.skipped,\n    oldPoints: plan.oldPoints,\n    newPoints: plan.newPoints,\n    pointsChanged: plan.pointsChanged,\n    oldTier: plan.oldTier,\n    newTier: plan.newTier,\n    tierChanged: plan.tierChanged,\n    direction: plan.direction,\n    tierLabel: plan.tierLabel,\n    tierSummary: plan.tierSummary,\n    seerrSynced: false,\n    seerrStatusCode: 0,\n    userName: plan.userName,\n    jellyfinUserName: plan.jellyfinUserName,\n  };\n})() }}"
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Load User Row",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Load User Row":  {
+                                              "main":  [
+                                                           [
+                                                               {
+                                                                   "node":  "Compute Reward Plan",
+                                                                   "type":  "main",
+                                                                   "index":  0
+                                                               }
+                                                           ]
+                                                       ]
+                                          },
+                        "Compute Reward Plan":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Needs DB Update?",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Needs DB Update?":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Save User Reward State",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ],
+                                                              [
+                                                                  {
+                                                                      "node":  "Needs Seerr Sync?",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Save User Reward State":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Needs Seerr Sync?",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Needs Seerr Sync?":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Read Seerr User Settings",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ],
+                                                               [
+                                                                   {
+                                                                       "node":  "Return Local Result",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Read Seerr User Settings":  {
+                                                         "main":  [
+                                                                      [
+                                                                          {
+                                                                              "node":  "Update Seerr User Quota",
+                                                                              "type":  "main",
+                                                                              "index":  0
+                                                                          }
+                                                                      ]
+                                                                  ]
+                                                     },
+                        "Update Seerr User Quota":  {
+                                                        "main":  [
+                                                                     [
+                                                                         {
+                                                                             "node":  "Return Synced Result",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ]
+                                                                 ]
+                                                    }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "timezone":  "America/Mexico_City"
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "e48b7d02-9789-488f-9d95-1a744b2354ba",
+                           "name":  "Evaluar puntos y nivel",
+                           "nodeNames":  [
+                                             "Load User Row",
+                                             "Compute Reward Plan"
+                                         ],
+                           "description":  "Carga usuario en jellybot_users y calcula puntos (0-10) y nivel (Base/Plata/Oro)"
+                       },
+                       {
+                           "id":  "7c90e486-1a57-4bc3-bccc-82242c0f2a6c",
+                           "name":  "Sincronizar cuota Seerr",
+                           "nodeNames":  [
+                                             "Read Seerr User Settings",
+                                             "Update Seerr User Quota",
+                                             "Return Synced Result"
+                                         ],
+                           "description":  "Lee y actualiza cuota real en Seerr preservando límites manuales/ilimitados del admin"
+                       }
+                   ],
+    "tags":  [
+                 {
+                     "id":  "Tgtk7LFjxaVt6YxE",
+                     "name":  "jellybot"
+                 },
+                 {
+                     "id":  "ibnZfVzrDJMRfJaR",
+                     "name":  "subworkflow"
+                 }
+             ]
+}

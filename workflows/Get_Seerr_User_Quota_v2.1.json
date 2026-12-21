@@ -1,0 +1,112 @@
+﻿{
+    "name":  "Get Seerr User Quota v2.1",
+    "description":  "Queries live movie and TV request quotas for a Seerr user and returns structured data plus Telegram HTML.",
+    "nodes":  [
+                  {
+                      "id":  "b6b5652f-1913-4c5b-82ae-85b0a456c6b3",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "inputSource":  "workflowInputs",
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "seerrUserId",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "seerrUrl",
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "dc6d5f3e-f4e7-451b-b4fd-9c916c733429",
+                      "name":  "Fetch Seerr Quota",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       224,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ `${$(\u0027When Executed by Another Workflow\u0027).first().json.seerrUrl.replace(/\\/$/, \u0027\u0027)}/api/v1/user/${encodeURIComponent($(\u0027When Executed by Another Workflow\u0027).first().json.seerrUserId)}/quota` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SEERR_CREDENTIAL_ID",
+                                                                 "name":  "Seer API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "40ef31f7-55d1-432c-9761-5e2c2fb2fafe",
+                      "name":  "Return Seerr Quota",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       448,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e { const r = $(\u0027Fetch Seerr Quota\u0027).first().json || {}; const ok = !r.error \u0026\u0026 Number(r.statusCode) \u003e= 200 \u0026\u0026 Number(r.statusCode) \u003c 300 \u0026\u0026 Boolean(r.body); if (!ok) { return { ok: false, movie: null, tv: null, quotaHtml: \u0027\u0027, reason: \u0027seerr_unavailable\u0027 }; } const norm = (q) =\u003e { const hasLimit = q \u0026\u0026 q.limit !== null \u0026\u0026 q.limit !== undefined \u0026\u0026 Number(q.limit) \u003e 0; return { hasLimit, limit: hasLimit ? Number(q.limit) : null, days: hasLimit \u0026\u0026 q.days ? Number(q.days) : null, used: Number(q?.used) || 0, remaining: hasLimit ? Math.max(0, Number(q?.remaining ?? 0)) : null, restricted: Boolean(q?.restricted) }; }; const movie = norm(r.body.movie); const tv = norm(r.body.tv); const fmt = (icon, label, q) =\u003e { if (!q.hasLimit) return `• ${icon} ${label}: \u003cb\u003eilimitadas\u003c/b\u003e`; const win = q.days ? ` cada ${q.days} días` : \u0027\u0027; return `• ${icon} ${label}: \u003cb\u003e${q.remaining} de ${q.limit}\u003c/b\u003e disponibles${win}`; }; const quotaHtml = `📥 \u003cb\u003eSolicitudes de contenido disponibles:\u003c/b\u003e\\n${fmt(\u0027🎬\u0027, \u0027Películas\u0027, movie)}\\n${fmt(\u0027📺\u0027, \u0027Temporadas\u0027, tv)}`; return { ok: true, movie, tv, quotaHtml, reason: \u0027\u0027 }; })() }}",
+                                         "mode":  "raw"
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Fetch Seerr Quota",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Fetch Seerr Quota":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Return Seerr Quota",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "saveDataSuccessExecution":  "none",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "timezone":  "America/Mexico_City"
+                 }
+}

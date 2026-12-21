@@ -1,0 +1,815 @@
+﻿{
+    "name":  "Check Watched Guest Requests v2.1",
+    "description":  "JellyBot 2.1 · Check Watched Guest Requests v2.1 · JellyBot v2.1 modular n8n workflow.",
+    "nodes":  [
+                  {
+                      "id":  "b2af6ac6-b856-4f22-9020-9a3e3bbd6b8d",
+                      "name":  "Every 30 Minutes",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       0,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "minutes",
+                                                                           "minutesInterval":  30
+                                                                       }
+                                                                   ]
+                                                  }
+                                     }
+                  },
+                  {
+                      "id":  "04aed9e0-67ae-4e62-85c5-ee0d06c0b36f",
+                      "name":  "Load Active Requests",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       272,
+                                       224
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "returnAll":  true
+                                     },
+                      "alwaysOutputData":  true
+                  },
+                  {
+                      "id":  "5055ba1b-4dd0-41dc-ae33-3a4ea7faeb7d",
+                      "name":  "Load Linked Users",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       496,
+                                       224
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_USERS",
+                                                             "cachedResultName":  "jellybot_users"
+                                                         },
+                                         "returnAll":  true
+                                     },
+                      "alwaysOutputData":  true,
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "c9d90894-5026-41b9-8bae-6ada1e5f270c",
+                      "name":  "Filter Watched Candidates",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       720,
+                                       224
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "language":  "javaScript",
+                                         "jsCode":  "// Filtra solicitudes activas de invitados (excluye admin, keepForever y ya preguntadas)\nconst adminChatId = \u0027YOUR_ADMIN_TELEGRAM_CHAT_ID\u0027;\nconst tz = \u0027America/Mexico_City\u0027;\nconst months = [\u0027ene\u0027,\u0027feb\u0027,\u0027mar\u0027,\u0027abr\u0027,\u0027may\u0027,\u0027jun\u0027,\u0027jul\u0027,\u0027ago\u0027,\u0027sep\u0027,\u0027oct\u0027,\u0027nov\u0027,\u0027dic\u0027];\nconst nowLocal = DateTime.now().setZone(tz);\n\nconst reqs = $(\u0027Load Active Requests\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst users = $(\u0027Load Linked Users\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst userByChat = new Map(users.map((u) =\u003e [String(u.chatId).trim(), u]));\n\nconst out = [];\nfor (const r of reqs) {\n  const chatId = String(r.chatId || \u0027\u0027).trim();\n  if (!chatId || chatId === adminChatId) continue;\n  if (Boolean(r.keepForever)) continue;\n  if (Boolean(r.watchedPromptSent)) continue;\n  if (Boolean(r.recycledByUser)) continue;\n  if (String(r.status || \u0027\u0027).toLowerCase() !== \u0027available\u0027) continue;\n  if (!r.expiresAt) continue;\n\n  const expDt = DateTime.fromISO(String(r.expiresAt)).setZone(tz);\n  if (!expDt.isValid || expDt \u003c= nowLocal) continue;\n\n  const user = userByChat.get(chatId);\n  const jellyfinUserId = String(user?.jellyfinUserId || \u0027\u0027).trim();\n  if (!jellyfinUserId) continue;\n\n  const mediaType = r.mediaType === \u0027tv\u0027 ? \u0027tv\u0027 : \u0027movie\u0027;\n  const tmdbId = String(r.tmdbId || \u0027\u0027).trim();\n  if (!tmdbId) continue;\n\n  const season = String(r.season || \u0027\u0027).trim();\n  if (mediaType === \u0027tv\u0027 \u0026\u0026 !season) continue;\n\n  out.push({\n    json: {\n      rowId: Number(r.id),\n      chatId,\n      userName: String(user?.userName || r.userName || \u0027Usuario\u0027).trim(),\n      jellyfinUserId,\n      mediaType,\n      tmdbId,\n      title: String(r.title || \u0027Contenido\u0027).trim(),\n      year: String(r.year || \u0027\u0027).trim(),\n      season,\n      expDateHuman: `${expDt.day} ${months[expDt.month - 1]}`\n    }\n  });\n}\n\nreturn out;"
+                                     },
+                      "notes":  "Joins jellybot_requests with jellybot_users; emits only active guest rows not yet prompted and not keepForever."
+                  },
+                  {
+                      "id":  "634ec80c-51e6-4d4e-8c93-71863f0240f5",
+                      "name":  "Is TV Candidate?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       944,
+                                       224
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ $(\u0027Filter Watched Candidates\u0027).item.json.mediaType === \u0027tv\u0027 }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "f1028763-47ea-413a-902a-f7216d7c8799",
+                      "name":  "Check TMDB Season Complete",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       800,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ `https://api.themoviedb.org/3/tv/${encodeURIComponent($(\u0027Filter Watched Candidates\u0027).item.json.tmdbId)}/season/${encodeURIComponent($(\u0027Filter Watched Candidates\u0027).item.json.season)}?language=es-MX` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpBearerAuth",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "httpBearerAuth":  {
+                                                                 "id":  "YOUR_TMDB_CREDENTIAL_ID",
+                                                                 "name":  "TMDB Read Access Token"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "a5732a1a-df2f-4271-a7b1-8351301f2d39",
+                      "name":  "Season Fully Aired?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1024,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ (() =\u003e {\n  // Solo pregunta cuando TODOS los episodios de la temporada ya fueron emitidos según TMDB\n  const resp = $(\u0027Check TMDB Season Complete\u0027).item.json || {};\n  if (resp.error || Number(resp.statusCode) \u003c 200 || Number(resp.statusCode) \u003e= 300) return false;\n  const eps = Array.isArray(resp.body?.episodes) ? resp.body.episodes.filter((e) =\u003e Number(e?.episode_number) \u003e 0) : [];\n  if (eps.length === 0) return false;\n  const today = DateTime.now().setZone(\u0027America/Mexico_City\u0027).startOf(\u0027day\u0027);\n  return eps.every((e) =\u003e {\n    if (!e.air_date) return false;\n    const d = DateTime.fromISO(String(e.air_date), { zone: \u0027America/Mexico_City\u0027 }).startOf(\u0027day\u0027);\n    return d.isValid \u0026\u0026 d \u003c= today;\n  });\n})() }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "266482bb-ac90-4866-9e34-c6016aeb14f8",
+                      "name":  "Lookup Jellyfin Series",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1248,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ `http://YOUR_JELLYFIN_HOST:8096/Users/${encodeURIComponent($(\u0027Filter Watched Candidates\u0027).item.json.jellyfinUserId)}/Items?Recursive=true\u0026IncludeItemTypes=Series\u0026AnyProviderIdEquals=tmdb.${encodeURIComponent($(\u0027Filter Watched Candidates\u0027).item.json.tmdbId)}` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "ceb051c1-7778-498f-a81d-cf58ae30df84",
+                      "name":  "Series Found in Jellyfin?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1472,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ Array.isArray($(\u0027Lookup Jellyfin Series\u0027).item.json?.body?.Items) \u0026\u0026 $(\u0027Lookup Jellyfin Series\u0027).item.json.body.Items.length \u003e 0 \u0026\u0026 Boolean($(\u0027Lookup Jellyfin Series\u0027).item.json.body.Items[0]?.Id) }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "7fbfe977-662b-4332-bee2-69e1ac26ea88",
+                      "name":  "Fetch Season Episodes Watch State",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1696,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ `http://YOUR_JELLYFIN_HOST:8096/Shows/${encodeURIComponent(String($(\u0027Lookup Jellyfin Series\u0027).item.json.body.Items[0].Id))}/Episodes?userId=${encodeURIComponent($(\u0027Filter Watched Candidates\u0027).item.json.jellyfinUserId)}\u0026season=${encodeURIComponent($(\u0027Filter Watched Candidates\u0027).item.json.season)}\u0026Fields=UserData` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "7981162a-8c9b-44cc-bf19-49f8fc43caf0",
+                      "name":  "All Episodes Watched 10m Ago?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1920,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ (() =\u003e {\n  // Verifica que todos los episodios de la temporada estén en Jellyfin, vistos por el usuario y el último hace \u003e= 10 min\n  const cand = $(\u0027Filter Watched Candidates\u0027).item.json;\n  const seasonNum = Number(cand.season) || 0;\n  const tmdbEps = Array.isArray($(\u0027Check TMDB Season Complete\u0027).item.json?.body?.episodes)\n    ? $(\u0027Check TMDB Season Complete\u0027).item.json.body.episodes.filter((e) =\u003e Number(e?.episode_number) \u003e 0)\n    : [];\n  const totalExpected = tmdbEps.length;\n  if (totalExpected === 0) return false;\n\n  const jfRaw = Array.isArray($(\u0027Fetch Season Episodes Watch State\u0027).item.json?.body?.Items)\n    ? $(\u0027Fetch Season Episodes Watch State\u0027).item.json.body.Items\n    : [];\n  const jfEps = jfRaw.filter((e) =\u003e Number(e?.ParentIndexNumber) === seasonNum \u0026\u0026 Number(e?.IndexNumber) \u003e 0);\n  if (jfEps.length \u003c totalExpected) return false;\n  if (!jfEps.every((e) =\u003e Boolean(e?.UserData?.Played))) return false;\n\n  const playedDates = jfEps\n    .map((e) =\u003e e?.UserData?.LastPlayedDate ? DateTime.fromISO(String(e.UserData.LastPlayedDate)) : null)\n    .filter((d) =\u003e d \u0026\u0026 d.isValid);\n  if (playedDates.length === 0) return true;\n  const latest = playedDates.reduce((max, cur) =\u003e (cur \u003e max ? cur : max), playedDates[0]);\n  return DateTime.now().diff(latest, \u0027minutes\u0027).minutes \u003e= 10;\n})() }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "66c08dec-672d-421d-9770-8ee4fb74f037",
+                      "name":  "Mark TV Prompt Sent",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       2144,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "id",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ String($(\u0027Filter Watched Candidates\u0027).item.json.rowId) }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "value":  {
+                                                                       "watchedPromptSent":  true
+                                                                   },
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "watchedPromptSent",
+                                                                            "displayName":  "watchedPromptSent",
+                                                                            "type":  "boolean",
+                                                                            "display":  true,
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "canBeUsedToMatch":  true
+                                                                        }
+                                                                    ]
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "897c3b46-5c64-4566-9f5d-62d89c64ea98",
+                      "name":  "Send TV Recycle Prompt",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       2368,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Filter Watched Candidates\u0027).item.json.chatId }}",
+                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const it = $(\u0027Filter Watched Candidates\u0027).item.json;\n  const yr = it.year ? ` (${esc(it.year)})` : \u0027\u0027;\n  return `📺 \u003cb\u003e¿Ya terminaste de ver ${esc(it.title)}${yr} — Temporada ${esc(it.season)}?\u003c/b\u003e\\n\\nNoté que terminaste toda la temporada en Jellyfin 🍿 ¿Podemos reciclar el espacio ahora o prefieres mantenerla hasta el \u003cb\u003e${esc(it.expDateHuman)}\u003c/b\u003e?\\n\\n♻️ \u003ci\u003eSi eliges reciclar espacio, ganas \u003cb\u003e+2 puntos\u003c/b\u003e (5 pts → 🥈 Plata: 2 pelis/7d · 10 pts → 🥇 Oro: 3 pelis/7d y 2 temps/10d).\u003c/i\u003e`;\n})() }}",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "♻️ Sí, reciclar espacio (+2 pts)",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ \u0027rec|yes|\u0027 + String($(\u0027Filter Watched Candidates\u0027).item.json.rowId) }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             },
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "={{ \u0027⏳ Mantener hasta el \u0027 + $(\u0027Filter Watched Candidates\u0027).item.json.expDateHuman }}",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ \u0027rec|keep|\u0027 + String($(\u0027Filter Watched Candidates\u0027).item.json.rowId) }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "9e15ff94-73e5-445e-9a32-88e7f8f8d0ff",
+                      "name":  "Fetch Movie Watch State",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       800,
+                                       320
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ `http://YOUR_JELLYFIN_HOST:8096/Users/${encodeURIComponent($(\u0027Filter Watched Candidates\u0027).item.json.jellyfinUserId)}/Items?Recursive=true\u0026IncludeItemTypes=Movie\u0026AnyProviderIdEquals=tmdb.${encodeURIComponent($(\u0027Filter Watched Candidates\u0027).item.json.tmdbId)}\u0026Fields=UserData` }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "5c80c08f-9577-4b4e-a036-7815ee17ea74",
+                      "name":  "Movie Watched 10m Ago?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1024,
+                                       320
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ (() =\u003e {\n  // Verifica en Jellyfin que la película esté marcada como vista y haya terminado hace \u003e= 10 min\n  const resp = $(\u0027Fetch Movie Watch State\u0027).item.json || {};\n  const items = Array.isArray(resp.body?.Items) ? resp.body.Items : [];\n  if (items.length === 0) return false;\n  const ud = items[0]?.UserData || {};\n  if (!Boolean(ud.Played)) return false;\n  if (!ud.LastPlayedDate) return true;\n  const lastDt = DateTime.fromISO(String(ud.LastPlayedDate));\n  if (!lastDt.isValid) return true;\n  return DateTime.now().diff(lastDt, \u0027minutes\u0027).minutes \u003e= 10;\n})() }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "d3b6176b-2224-48ea-9854-316c8f08ac22",
+                      "name":  "Mark Movie Prompt Sent",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       1248,
+                                       320
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "id",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ String($(\u0027Filter Watched Candidates\u0027).item.json.rowId) }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "value":  {
+                                                                       "watchedPromptSent":  true
+                                                                   },
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "watchedPromptSent",
+                                                                            "displayName":  "watchedPromptSent",
+                                                                            "type":  "boolean",
+                                                                            "display":  true,
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "canBeUsedToMatch":  true
+                                                                        }
+                                                                    ]
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "9b94a6f1-4738-4362-af65-32f19f4a7de5",
+                      "name":  "Send Movie Recycle Prompt",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1472,
+                                       320
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Filter Watched Candidates\u0027).item.json.chatId }}",
+                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const it = $(\u0027Filter Watched Candidates\u0027).item.json;\n  const yr = it.year ? ` (${esc(it.year)})` : \u0027\u0027;\n  return `🎬 \u003cb\u003e¿Ya terminaste de ver ${esc(it.title)}${yr}?\u003c/b\u003e\\n\\nNoté que la terminaste en Jellyfin 🍿 ¿Podemos reciclar el espacio ahora o prefieres mantenerla hasta el \u003cb\u003e${esc(it.expDateHuman)}\u003c/b\u003e?\\n\\n♻️ \u003ci\u003eSi eliges reciclar espacio, ganas \u003cb\u003e+1 punto\u003c/b\u003e (5 pts → 🥈 Plata: 2 pelis/7d · 10 pts → 🥇 Oro: 3 pelis/7d y 2 temps/10d).\u003c/i\u003e`;\n})() }}",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "♻️ Sí, reciclar espacio (+1 pt)",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ \u0027rec|yes|\u0027 + String($(\u0027Filter Watched Candidates\u0027).item.json.rowId) }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             },
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "={{ \u0027⏳ Mantener hasta el \u0027 + $(\u0027Filter Watched Candidates\u0027).item.json.expDateHuman }}",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ \u0027rec|keep|\u0027 + String($(\u0027Filter Watched Candidates\u0027).item.json.rowId) }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  }
+              ],
+    "connections":  {
+                        "Load Active Requests":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Load Linked Users",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Load Linked Users":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Filter Watched Candidates",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Filter Watched Candidates":  {
+                                                          "main":  [
+                                                                       [
+                                                                           {
+                                                                               "node":  "Is TV Candidate?",
+                                                                               "type":  "main",
+                                                                               "index":  0
+                                                                           }
+                                                                       ]
+                                                                   ]
+                                                      },
+                        "Is TV Candidate?":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Check TMDB Season Complete",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ],
+                                                              [
+                                                                  {
+                                                                      "node":  "Fetch Movie Watch State",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Check TMDB Season Complete":  {
+                                                           "main":  [
+                                                                        [
+                                                                            {
+                                                                                "node":  "Season Fully Aired?",
+                                                                                "type":  "main",
+                                                                                "index":  0
+                                                                            }
+                                                                        ]
+                                                                    ]
+                                                       },
+                        "Season Fully Aired?":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Lookup Jellyfin Series",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Lookup Jellyfin Series":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Series Found in Jellyfin?",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Series Found in Jellyfin?":  {
+                                                          "main":  [
+                                                                       [
+                                                                           {
+                                                                               "node":  "Fetch Season Episodes Watch State",
+                                                                               "type":  "main",
+                                                                               "index":  0
+                                                                           }
+                                                                       ]
+                                                                   ]
+                                                      },
+                        "Fetch Season Episodes Watch State":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "All Episodes Watched 10m Ago?",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "All Episodes Watched 10m Ago?":  {
+                                                              "main":  [
+                                                                           [
+                                                                               {
+                                                                                   "node":  "Mark TV Prompt Sent",
+                                                                                   "type":  "main",
+                                                                                   "index":  0
+                                                                               }
+                                                                           ]
+                                                                       ]
+                                                          },
+                        "Mark TV Prompt Sent":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Send TV Recycle Prompt",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Fetch Movie Watch State":  {
+                                                        "main":  [
+                                                                     [
+                                                                         {
+                                                                             "node":  "Movie Watched 10m Ago?",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ]
+                                                                 ]
+                                                    },
+                        "Movie Watched 10m Ago?":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Mark Movie Prompt Sent",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Mark Movie Prompt Sent":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Send Movie Recycle Prompt",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Every 30 Minutes":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Load Active Requests",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "timezone":  "America/Mexico_City",
+                     "saveDataSuccessExecution":  "none",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "saveDataErrorExecution":  "all"
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "cdba4278-5fb8-4859-9159-e57720b53a6b",
+                           "name":  "1. Find Guest Watch Candidates",
+                           "nodeNames":  [
+                                             "Load Active Requests",
+                                             "Load Linked Users",
+                                             "Filter Watched Candidates",
+                                             "Is TV Candidate?"
+                                         ],
+                           "description":  "Joins active guest requests with Jellyfin user IDs, excluding admin/keepForever/already prompted rows."
+                       },
+                       {
+                           "id":  "3bbe03eb-5de7-48b9-b146-9b1fa83ca6ed",
+                           "name":  "2. Check Watched Movies",
+                           "nodeNames":  [
+                                             "Fetch Movie Watch State",
+                                             "Movie Watched 10m Ago?",
+                                             "Mark Movie Prompt Sent",
+                                             "Send Movie Recycle Prompt"
+                                         ],
+                           "description":  "Checks Jellyfin movie watch completion (\u003e=10m ago), marks prompt sent, and asks guest to recycle or keep."
+                       },
+                       {
+                           "id":  "f2f5e372-8446-47fe-baaf-fa80d2e8eaf6",
+                           "name":  "3. Check Watched Complete TV Seasons",
+                           "nodeNames":  [
+                                             "Check TMDB Season Complete",
+                                             "Season Fully Aired?",
+                                             "Lookup Jellyfin Series",
+                                             "Series Found in Jellyfin?",
+                                             "Fetch Season Episodes Watch State",
+                                             "All Episodes Watched 10m Ago?",
+                                             "Mark TV Prompt Sent",
+                                             "Send TV Recycle Prompt"
+                                         ],
+                           "description":  "Ensures full season aired on TMDB and all episodes watched \u003e=10m ago in Jellyfin, then asks guest to recycle."
+                       }
+                   ]
+}

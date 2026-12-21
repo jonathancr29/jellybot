@@ -1,0 +1,1089 @@
+﻿{
+    "name":  "Notify Seerr Events via Telegram v2.1",
+    "description":  "JellyBot 2.1 · Notify Seerr Events via Telegram v2.1 · JellyBot v2.1 modular n8n workflow.",
+    "nodes":  [
+                  {
+                      "id":  "200d1f84-fe54-49f8-a4fa-7651e67df218",
+                      "name":  "Seerr Webhook",
+                      "type":  "n8n-nodes-base.webhook",
+                      "typeVersion":  2.1,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "httpMethod":  "POST",
+                                         "path":  "jellybot-seerr",
+                                         "authentication":  "headerAuth",
+                                         "responseMode":  "onReceived",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_WEBHOOK_SECRET_CREDENTIAL_ID",
+                                                                 "name":  "JellyBot Webhook Secret"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "d39061bb-6e75-40b6-af57-0e48da104ed9",
+                      "name":  "Is Supported Seerr Event",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       272,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-seerr-evt",
+                                                                                   "leftValue":  "={{ [\u0027MEDIA_AVAILABLE\u0027, \u0027MEDIA_PENDING\u0027, \u0027MEDIA_DECLINED\u0027, \u0027TEST_NOTIFICATION\u0027].includes(String($(\u0027Seerr Webhook\u0027).first().json.body?.notification_type || \u0027\u0027).toUpperCase()) }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "8098e737-20f5-4a34-8134-0dfe8c737391",
+                      "name":  "Fetch Seerr Request Details",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       496,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ (() =\u003e { const rid = String($(\u0027Seerr Webhook\u0027).first().json.body?.request?.request_id || \u0027\u0027).trim(); return rid ? `http://YOUR_SEERR_HOST:5055/api/v1/request/${encodeURIComponent(rid)}` : \u0027http://YOUR_SEERR_HOST:5055/api/v1/status\u0027; })() }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  8000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SEERR_CREDENTIAL_ID",
+                                                                 "name":  "Seer API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "2552a7a9-0dbe-4d67-9323-3af1c22c99db",
+                      "name":  "Load Jellybot Users",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       720,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_USERS",
+                                                             "cachedResultName":  "jellybot_users"
+                                                         },
+                                         "returnAll":  true
+                                     },
+                      "alwaysOutputData":  true
+                  },
+                  {
+                      "id":  "87b8128d-4db9-4815-8527-cf23b14871ff",
+                      "name":  "Load Jellybot Requests",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       944,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "returnAll":  true
+                                     },
+                      "alwaysOutputData":  true,
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "fbfe2340-7dfd-46ea-b80e-821146bd7c4c",
+                      "name":  "Lookup Jellyfin Item",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1168,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ (() =\u003e {\n  // Jellyfin ignora AnyProviderIdEquals; busca por título limpio con ProviderIds para empatar tmdbId exacto\n  const body = $(\u0027Seerr Webhook\u0027).first().json.body || {};\n  const m = body.media || {};\n  const jType = m.media_type === \u0027tv\u0027 ? \u0027Series\u0027 : \u0027Movie\u0027;\n  const rawSub = String(body.subject || \u0027\u0027).replace(/\\s*\\(\\d{4}\\)\\s*$/, \u0027\u0027).trim();\n  const searchPart = rawSub ? `\u0026SearchTerm=${encodeURIComponent(rawSub)}\u0026Limit=25` : \u0027\u0026Limit=5000\u0027;\n  return `http://YOUR_JELLYFIN_HOST:8096/Items?Recursive=true\u0026IncludeItemTypes=${jType}\u0026Fields=ProviderIds\u0026enableImages=false${searchPart}`;\n})() }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  8000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "executeOnce":  true,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "56c127bc-5cba-431b-ac81-eb72bde7b1bb",
+                      "name":  "Build Seerr Notification Context",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       1392,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "assignments":  {
+                                                             "assignments":  [
+                                                                                 {
+                                                                                     "id":  "field-notif-ctx",
+                                                                                     "name":  "notif",
+                                                                                     "type":  "object",
+                                                                                     "value":  "={{ (() =\u003e {\n  // Resuelve solicitante priorizando seerrRequestId exacto, empata ítem de Jellyfin por ProviderIds.Tmdb y fija vencimiento de invitados (3d peli / 7d serie)\n  const adminChatId = \u0027YOUR_ADMIN_TELEGRAM_CHAT_ID\u0027;\n  const jfPublic = \u0027https://jellyfin.example.com\u0027;\n  const tz = \u0027America/Mexico_City\u0027;\n  const months = [\u0027ene\u0027,\u0027feb\u0027,\u0027mar\u0027,\u0027abr\u0027,\u0027may\u0027,\u0027jun\u0027,\u0027jul\u0027,\u0027ago\u0027,\u0027sep\u0027,\u0027oct\u0027,\u0027nov\u0027,\u0027dic\u0027];\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const body = $(\u0027Seerr Webhook\u0027).first().json.body || {};\n  const nType = String(body.notification_type || \u0027\u0027).toUpperCase();\n  if (nType === \u0027TEST_NOTIFICATION\u0027) {\n    return { route: \u0027test\u0027, adminChatId, requesterChatId: \u0027\u0027, notifyUser: false, adminText: \u0027✅ \u003cb\u003e¡Webhook de Seerr conectado correctamente con JellyBot!\u003c/b\u003e\\n\\nYa recibirás avisos en tiempo real de solicitudes pendientes, rechazadas y disponibles 🎬\u0027 };\n  }\n  const media = body.media || {};\n  const req = body.request || {};\n  const seerrReqResp = $(\u0027Fetch Seerr Request Details\u0027).first().json || {};\n  const seerrReq = (Number(seerrReqResp.statusCode) \u003e= 200 \u0026\u0026 Number(seerrReqResp.statusCode) \u003c 300 \u0026\u0026 seerrReqResp.body?.id) ? seerrReqResp.body : null;\n  const users = $(\u0027Load Jellybot Users\u0027).all().map(i =\u003e i.json).filter(u =\u003e u \u0026\u0026 u.chatId);\n  const reqs = $(\u0027Load Jellybot Requests\u0027).all().map(i =\u003e i.json).filter(r =\u003e r \u0026\u0026 r.tmdbId);\n  const mediaType = media.media_type === \u0027tv\u0027 ? \u0027tv\u0027 : \u0027movie\u0027;\n  const tmdbId = String(media.tmdbId || seerrReq?.media?.tmdbId || \u0027\u0027).trim();\n  const requestId = String(req.request_id || seerrReq?.id || \u0027\u0027).trim();\n  const seerrUserId = String(seerrReq?.requestedBy?.id || \u0027\u0027).trim();\n  const requesterName = String(seerrReq?.requestedBy?.displayName || req.requestedBy_username || seerrReq?.requestedBy?.username || \u0027Usuario\u0027).trim();\n  const seasonsArr = Array.isArray(seerrReq?.seasons) ? seerrReq.seasons.map(s =\u003e Number(s.seasonNumber)).filter(n =\u003e n \u003e= 1) : [];\n  const extraSeasons = Array.isArray(body.extra) ? (body.extra.find(e =\u003e /season/i.test(String(e?.name || \u0027\u0027)))?.value || \u0027\u0027) : \u0027\u0027;\n  const season = seasonsArr.length \u003e 0 ? String(seasonsArr[0]) : String(extraSeasons || \u0027\u0027).replace(/[^0-9]/g, \u0027\u0027);\n  const rawSubject = String(body.subject || `TMDB #${tmdbId}`).trim();\n  const yrMatch = rawSubject.match(/\\((\\d{4})\\)/);\n  const year = yrMatch ? yrMatch[1] : \u0027\u0027;\n  const title = rawSubject.replace(/\\s*\\(\\d{4}\\)\\s*$/, \u0027\u0027).trim() || rawSubject;\n\n  const matchedByReqId = requestId ? reqs.find(r =\u003e String(r.seerrRequestId || \u0027\u0027) === requestId) : null;\n  const matchedByTmdb = !matchedByReqId \u0026\u0026 tmdbId\n    ? reqs.find(r =\u003e String(r.tmdbId || \u0027\u0027) === tmdbId \u0026\u0026 String(r.mediaType || \u0027\u0027) === mediaType \u0026\u0026 (!season || !r.season || String(r.season) === season))\n    : null;\n  const matchedReq = matchedByReqId || matchedByTmdb || null;\n\n  const alreadyAvail = reqs.some(r =\u003e\n    String(r.status || \u0027\u0027).toLowerCase() === \u0027available\u0027 \u0026\u0026 (\n      (requestId \u0026\u0026 String(r.seerrRequestId || \u0027\u0027) === requestId) ||\n      (tmdbId \u0026\u0026 String(r.tmdbId || \u0027\u0027) === tmdbId \u0026\u0026 String(r.mediaType || \u0027\u0027) === mediaType \u0026\u0026 (!season || !r.season || String(r.season) === season))\n    )\n  );\n  if (nType === \u0027MEDIA_AVAILABLE\u0027 \u0026\u0026 alreadyAvail) {\n    return { route: \u0027skip\u0027, reason: \u0027already_notified_by_jellyfin\u0027 };\n  }\n\n  let requesterChatId = String(matchedReq?.chatId || \u0027\u0027).trim();\n  if (!requesterChatId \u0026\u0026 seerrUserId) {\n    const byId = users.find(u =\u003e String(u.seerrUserId || \u0027\u0027) === seerrUserId);\n    if (byId) requesterChatId = String(byId.chatId);\n  }\n  if (!requesterChatId \u0026\u0026 requesterName) {\n    const lower = requesterName.toLowerCase();\n    const byName = users.find(u =\u003e [u.seerrDisplayName, u.jellyfinUserName, u.userName].some(v =\u003e String(v || \u0027\u0027).toLowerCase() === lower));\n    if (byName) requesterChatId = String(byName.chatId);\n  }\n  const requesterIsAdmin = requesterChatId === adminChatId;\n  const notifyUser = Boolean(requesterChatId \u0026\u0026 !requesterIsAdmin);\n\n  // Calcula vencimiento para invitados (3 días películas / 7 días temporadas), preservando keepForever o expiresAt existente\n  const retentionDays = mediaType === \u0027tv\u0027 ? 7 : 3;\n  const isProtected = requesterIsAdmin || Boolean(matchedReq?.keepForever);\n  let expDt = null;\n  if (nType === \u0027MEDIA_AVAILABLE\u0027 \u0026\u0026 !isProtected \u0026\u0026 notifyUser) {\n    const existingExp = matchedReq?.expiresAt ? DateTime.fromISO(String(matchedReq.expiresAt)).setZone(tz) : null;\n    expDt = (existingExp \u0026\u0026 existingExp.isValid) ? existingExp : DateTime.now().setZone(tz).plus({ days: retentionDays });\n  }\n  const nextExpiresAt = expDt ? expDt.toISO() : \u0027\u0027;\n  const expDateHuman = expDt ? `${expDt.day} ${months[expDt.month - 1]}` : \u0027\u0027;\n  const userExpLine = expDateHuman\n    ? `\\n⏳ \u003ci\u003eDisponible en el servidor por \u003cb\u003e${retentionDays} días\u003c/b\u003e (hasta el ${expDateHuman}).\u003c/i\u003e`\n    : \u0027\u0027;\n  const adminExpLine = expDateHuman\n    ? `\\n⏳ Expira el \u003cb\u003e${expDateHuman}\u003c/b\u003e (${retentionDays} días) — pulsa \u003cb\u003e📌 Conservar\u003c/b\u003e si quieres dejarla fija.`\n    : \u0027\u0027;\n\n  // Empate exacto por ProviderIds.Tmdb en la respuesta de Jellyfin (evita falso ítem si SearchTerm devuelve varios)\n  const jfResp = $(\u0027Lookup Jellyfin Item\u0027).first().json || {};\n  const jfItems = Array.isArray(jfResp?.body?.Items) ? jfResp.body.Items : [];\n  const jfItem = jfItems.find(it =\u003e String(it?.ProviderIds?.Tmdb || it?.ProviderIds?.tmdb || \u0027\u0027) === tmdbId) || null;\n  const jfUrl = jfItem?.Id ? `${jfPublic}/web/index.html#!/details?id=${encodeURIComponent(jfItem.Id)}` : jfPublic;\n\n  const icon = mediaType === \u0027tv\u0027 ? \u0027📺\u0027 : \u0027🎬\u0027;\n  const yrTxt = year ? ` (${esc(year)})` : \u0027\u0027;\n  const seasonTxt = mediaType === \u0027tv\u0027 \u0026\u0026 season ? ` — \u003cb\u003eTemporada ${esc(season)}\u003c/b\u003e` : \u0027\u0027;\n  const label = `${icon} \u003cb\u003e${esc(title)}\u003c/b\u003e${yrTxt}${seasonTxt}`;\n  const comment = String(body.comment?.comment_message || \u0027\u0027).trim();\n  const commentLine = comment ? `\\n💬 \u003ci\u003e${esc(comment)}\u003c/i\u003e` : \u0027\u0027;\n  let route = \u0027skip\u0027;\n  let userText = \u0027\u0027;\n  let adminText = \u0027\u0027;\n  if (nType === \u0027MEDIA_AVAILABLE\u0027) {\n    route = \u0027available\u0027;\n    userText = `🎉 \u003cb\u003e¡Ya está disponible en Jellyfin!\u003c/b\u003e\\n\\n${label}${userExpLine}\\n\\nYa puedes verla cuando gustes 🍿`;\n    adminText = notifyUser\n      ? `✅ \u003cb\u003eDisponible en Jellyfin\u003c/b\u003e\\n\\n${label}\\n👤 Solicitada por: \u003cb\u003e${esc(requesterName)}\u003c/b\u003e \u003ci\u003e(notificado por Telegram ✅)\u003c/i\u003e${adminExpLine}`\n      : (requesterIsAdmin\n        ? `🎉 \u003cb\u003e¡Ya está disponible en Jellyfin!\u003c/b\u003e\\n\\n${label}\\n\\nYa puedes verla cuando gustes 🍿`\n        : `✅ \u003cb\u003eDisponible en Jellyfin\u003c/b\u003e\\n\\n${label}\\n👤 Solicitada en Seerr por: \u003cb\u003e${esc(requesterName)}\u003c/b\u003e \u003ci\u003e(sin Telegram vinculado)\u003c/i\u003e`);\n  } else if (nType === \u0027MEDIA_PENDING\u0027) {\n    route = \u0027pending\u0027;\n    adminText = `📥 \u003cb\u003eNueva solicitud pendiente en Seerr\u003c/b\u003e\\n\\n${label}\\n👤 Solicitada por: \u003cb\u003e${esc(requesterName)}\u003c/b\u003e\\n🆔 Request ID: \u003ccode\u003e${esc(requestId || \u0027N/D\u0027)}\u003c/code\u003e\\n\\n¿La aprobamos?`;\n  } else if (nType === \u0027MEDIA_DECLINED\u0027) {\n    route = \u0027declined\u0027;\n    userText = `❌ \u003cb\u003eSolicitud rechazada\u003c/b\u003e\\n\\n${label}${commentLine}\\n\\nSi tienes dudas, pregúntale al administrador 😊`;\n    adminText = `❌ \u003cb\u003eSolicitud rechazada en Seerr\u003c/b\u003e\\n\\n${label}\\n👤 Usuario: \u003cb\u003e${esc(requesterName)}\u003c/b\u003e${commentLine}`;\n  }\n  return {\n    route,\n    adminChatId,\n    requesterChatId,\n    notifyUser,\n    requesterName,\n    seerrUserId,\n    requestId,\n    mediaType,\n    tmdbId,\n    title,\n    year,\n    season,\n    jfUrl,\n    nextExpiresAt,\n    nextKeepForever: isProtected,\n    nextReminderSent: Boolean(matchedReq?.reminderSent),\n    userText,\n    adminText,\n    approveCb: `sreq|ok|${requestId}`,\n    declineCb: `sreq|no|${requestId}`\n  };\n})() }}"
+                                                                                 }
+                                                                             ]
+                                                         },
+                                         "mode":  "manual",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "ad87cd76-a9cd-408a-85bb-78644b5c952c",
+                      "name":  "Route Seerr Event",
+                      "type":  "n8n-nodes-base.switch",
+                      "typeVersion":  3.2,
+                      "position":  [
+                                       800,
+                                       464
+                                   ],
+                      "parameters":  {
+                                         "mode":  "rules",
+                                         "options":  {
+                                                         "fallbackOutput":  "extra",
+                                                         "ignoreCase":  true,
+                                                         "renameFallbackOutput":  "ignored_event"
+                                                     },
+                                         "rules":  {
+                                                       "values":  [
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "combinator":  "and",
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "r-avail",
+                                                                                                                    "leftValue":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.route }}",
+                                                                                                                    "rightValue":  "available",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  2
+                                                                                                         }
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "available"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "combinator":  "and",
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "r-pend",
+                                                                                                                    "leftValue":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.route }}",
+                                                                                                                    "rightValue":  "pending",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  2
+                                                                                                         }
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "pending"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "combinator":  "and",
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "r-decl",
+                                                                                                                    "leftValue":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.route }}",
+                                                                                                                    "rightValue":  "declined",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  2
+                                                                                                         }
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "declined"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "combinator":  "and",
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "r-test",
+                                                                                                                    "leftValue":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.route }}",
+                                                                                                                    "rightValue":  "test",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  2
+                                                                                                         }
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "test"
+                                                                      }
+                                                                  ]
+                                                   }
+                                     }
+                  },
+                  {
+                      "id":  "5441f9af-df04-48c2-9898-31e339933e05",
+                      "name":  "Mark Request Available",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       1024,
+                                       208
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "upsert",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "chatId",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.requesterChatId || $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminChatId }}"
+                                                                            },
+                                                                            {
+                                                                                "keyName":  "tmdbId",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.tmdbId }}"
+                                                                            },
+                                                                            {
+                                                                                "keyName":  "mediaType",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.mediaType }}"
+                                                                            },
+                                                                            {
+                                                                                "keyName":  "season",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.season }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "schema":  [
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "chatId",
+                                                                            "id":  "chatId",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "userName",
+                                                                            "id":  "userName",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "mediaType",
+                                                                            "id":  "mediaType",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "tmdbId",
+                                                                            "id":  "tmdbId",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "title",
+                                                                            "id":  "title",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "year",
+                                                                            "id":  "year",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "status",
+                                                                            "id":  "status",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "seerrRequestId",
+                                                                            "id":  "seerrRequestId",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "seerrUserId",
+                                                                            "id":  "seerrUserId",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "season",
+                                                                            "id":  "season",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "expiresAt",
+                                                                            "id":  "expiresAt",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "keepForever",
+                                                                            "id":  "keepForever",
+                                                                            "required":  false,
+                                                                            "type":  "boolean"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "reminderSent",
+                                                                            "id":  "reminderSent",
+                                                                            "required":  false,
+                                                                            "type":  "boolean"
+                                                                        }
+                                                                    ],
+                                                         "value":  {
+                                                                       "chatId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.requesterChatId || $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminChatId }}",
+                                                                       "expiresAt":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.nextExpiresAt }}",
+                                                                       "keepForever":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.nextKeepForever }}",
+                                                                       "mediaType":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.mediaType }}",
+                                                                       "reminderSent":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.nextReminderSent }}",
+                                                                       "season":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.season }}",
+                                                                       "seerrRequestId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.requestId }}",
+                                                                       "seerrUserId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.seerrUserId }}",
+                                                                       "status":  "available",
+                                                                       "title":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.title }}",
+                                                                       "tmdbId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.tmdbId }}",
+                                                                       "userName":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.requesterName }}",
+                                                                       "year":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.year }}"
+                                                                   }
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "f7814d20-a19a-4aeb-b1b0-bc151447c3fe",
+                      "name":  "Notify External User Available",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1248,
+                                       208
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "c-ext-avail",
+                                                                                   "leftValue":  "={{ Boolean($(\u0027Build Seerr Notification Context\u0027).first().json.notif.notifyUser) }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "dfdd3ac3-5c40-4868-80f3-c8e510ad1246",
+                      "name":  "Send Available to User",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1472,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.requesterChatId }}",
+                                         "text":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.userText }}",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "▶️ Ver en Jellyfin",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "url":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.jfUrl }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "12475c38-210b-495a-a9fc-196964dea5ec",
+                      "name":  "Send Available to Admin",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1696,
+                                       208
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminChatId }}",
+                                         "text":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminText }}",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "▶️ Ver en Jellyfin",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "url":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.jfUrl }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "7fab6bd9-fad3-4f7b-9050-15716c4b3e4a",
+                      "name":  "Send Pending Approval to Admin",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1024,
+                                       400
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminChatId }}",
+                                         "text":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminText }}",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "✅ Aprobar",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.approveCb }}"
+                                                                                                                                      }
+                                                                                                             },
+                                                                                                             {
+                                                                                                                 "text":  "❌ Rechazar",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.declineCb }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "bf126f3b-1460-47ee-818c-818cd7b77254",
+                      "name":  "Mark Request Declined",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       1024,
+                                       592
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "seerrRequestId",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.requestId || \u0027__none__\u0027 }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "status",
+                                                                            "displayName":  "status",
+                                                                            "type":  "string",
+                                                                            "display":  true,
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "canBeUsedToMatch":  true
+                                                                        }
+                                                                    ],
+                                                         "value":  {
+                                                                       "status":  "declined"
+                                                                   }
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "00d834c4-f5a7-4767-869d-4eb216ded156",
+                      "name":  "Notify External User Declined",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1248,
+                                       592
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "c-ext-decl",
+                                                                                   "leftValue":  "={{ Boolean($(\u0027Build Seerr Notification Context\u0027).first().json.notif.notifyUser) }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "659d5776-ef1d-4f17-b316-d12395a04963",
+                      "name":  "Send Declined to User",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1472,
+                                       592
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.requesterChatId }}",
+                                         "text":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.userText }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "c3fe410b-4d1f-4722-8ed6-d79ebf9356fd",
+                      "name":  "Send Webhook Test OK",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1024,
+                                       784
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminChatId }}",
+                                         "text":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminText }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "e6c505ee-37ff-4cba-b284-c8ff072ad214",
+                      "name":  "Send Guest Available to Admin",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1696,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              },
+                                         "chatId":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminChatId }}",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "url":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.jfUrl }}"
+                                                                                                                                      },
+                                                                                                                 "text":  "▶️ Ver en Jellyfin"
+                                                                                                             },
+                                                                                                             {
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ \u0027keep|\u0027 + String($(\u0027Mark Request Available\u0027).first().json.id || \u0027\u0027) }}"
+                                                                                                                                      },
+                                                                                                                 "text":  "📌 Conservar"
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "operation":  "sendMessage",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "resource":  "message",
+                                         "text":  "={{ $(\u0027Build Seerr Notification Context\u0027).first().json.notif.adminText }}"
+                                     },
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  }
+              ],
+    "connections":  {
+                        "Seerr Webhook":  {
+                                              "main":  [
+                                                           [
+                                                               {
+                                                                   "node":  "Is Supported Seerr Event",
+                                                                   "type":  "main",
+                                                                   "index":  0
+                                                               }
+                                                           ]
+                                                       ]
+                                          },
+                        "Is Supported Seerr Event":  {
+                                                         "main":  [
+                                                                      [
+                                                                          {
+                                                                              "node":  "Fetch Seerr Request Details",
+                                                                              "type":  "main",
+                                                                              "index":  0
+                                                                          }
+                                                                      ]
+                                                                  ]
+                                                     },
+                        "Fetch Seerr Request Details":  {
+                                                            "main":  [
+                                                                         [
+                                                                             {
+                                                                                 "node":  "Load Jellybot Users",
+                                                                                 "type":  "main",
+                                                                                 "index":  0
+                                                                             }
+                                                                         ]
+                                                                     ]
+                                                        },
+                        "Load Jellybot Users":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Load Jellybot Requests",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Load Jellybot Requests":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Lookup Jellyfin Item",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Lookup Jellyfin Item":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Build Seerr Notification Context",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Build Seerr Notification Context":  {
+                                                                 "main":  [
+                                                                              [
+                                                                                  {
+                                                                                      "node":  "Route Seerr Event",
+                                                                                      "type":  "main",
+                                                                                      "index":  0
+                                                                                  }
+                                                                              ]
+                                                                          ]
+                                                             },
+                        "Route Seerr Event":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Mark Request Available",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ],
+                                                               [
+                                                                   {
+                                                                       "node":  "Send Pending Approval to Admin",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ],
+                                                               [
+                                                                   {
+                                                                       "node":  "Mark Request Declined",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ],
+                                                               [
+                                                                   {
+                                                                       "node":  "Send Webhook Test OK",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Mark Request Available":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Notify External User Available",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Notify External User Available":  {
+                                                               "main":  [
+                                                                            [
+                                                                                {
+                                                                                    "node":  "Send Available to User",
+                                                                                    "type":  "main",
+                                                                                    "index":  0
+                                                                                }
+                                                                            ],
+                                                                            [
+                                                                                {
+                                                                                    "node":  "Send Available to Admin",
+                                                                                    "type":  "main",
+                                                                                    "index":  0
+                                                                                }
+                                                                            ]
+                                                                        ]
+                                                           },
+                        "Mark Request Declined":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Notify External User Declined",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  },
+                        "Notify External User Declined":  {
+                                                              "main":  [
+                                                                           [
+                                                                               {
+                                                                                   "node":  "Send Declined to User",
+                                                                                   "type":  "main",
+                                                                                   "index":  0
+                                                                               }
+                                                                           ]
+                                                                       ]
+                                                          },
+                        "Send Available to User":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Send Guest Available to Admin",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "saveDataSuccessExecution":  "all",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "timezone":  "America/Mexico_City"
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "caa0e438-08c8-4413-af47-053d2f71e00d",
+                           "name":  "1. Enrich and Deduplicate",
+                           "nodeNames":  [
+                                             "Is Supported Seerr Event",
+                                             "Fetch Seerr Request Details",
+                                             "Load Jellybot Users",
+                                             "Load Jellybot Requests",
+                                             "Lookup Jellyfin Item",
+                                             "Build Seerr Notification Context"
+                                         ],
+                           "description":  "Filters Seerr events, resolves requester chatId and Jellyfin link, and skips duplicates already notified by Jellyfin."
+                       },
+                       {
+                           "id":  "2207c67f-fe15-4595-a16d-0660f51ad3b1",
+                           "name":  "2. Dispatch Telegram Notifications",
+                           "nodeNames":  [
+                                             "Route Seerr Event",
+                                             "Mark Request Available",
+                                             "Notify External User Available",
+                                             "Send Available to User",
+                                             "Send Guest Available to Admin",
+                                             "Send Available to Admin",
+                                             "Send Pending Approval to Admin",
+                                             "Mark Request Declined",
+                                             "Notify External User Declined",
+                                             "Send Declined to User",
+                                             "Send Webhook Test OK"
+                                         ],
+                           "description":  "Routes available, pending (with approve/decline buttons), declined, and test events to user and admin."
+                       }
+                   ]
+}

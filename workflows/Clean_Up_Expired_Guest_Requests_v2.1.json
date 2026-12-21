@@ -1,0 +1,863 @@
+﻿{
+    "name":  "Clean Up Expired Guest Requests v2.1",
+    "description":  "JellyBot 2.1 · Clean Up Expired Guest Requests v2.1 · JellyBot v2.1 modular n8n workflow.",
+    "nodes":  [
+                  {
+                      "id":  "a95db66d-2289-4cf7-99c2-b7e8b259d1fa",
+                      "name":  "Every 6 Hours",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       0,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "hours",
+                                                                           "hoursInterval":  6
+                                                                       }
+                                                                   ]
+                                                  }
+                                     }
+                  },
+                  {
+                      "id":  "b8816706-ca5f-4162-9a5b-8b2cc839a1d3",
+                      "name":  "Load Guest Requests",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       272,
+                                       336
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "returnAll":  true
+                                     }
+                  },
+                  {
+                      "id":  "d57c86f3-3236-47ca-9faa-0f1f3a843a3a",
+                      "name":  "Classify Due Actions",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       496,
+                                       336
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "language":  "javaScript",
+                                         "jsCode":  "// Clasifica solicitudes de invitados en: remind (\u003c24h sin aviso previo), expire_movie o expire_tv\nconst adminChatId = \u0027YOUR_ADMIN_TELEGRAM_CHAT_ID\u0027;\nconst tz = \u0027America/Mexico_City\u0027;\nconst months = [\u0027ene\u0027,\u0027feb\u0027,\u0027mar\u0027,\u0027abr\u0027,\u0027may\u0027,\u0027jun\u0027,\u0027jul\u0027,\u0027ago\u0027,\u0027sep\u0027,\u0027oct\u0027,\u0027nov\u0027,\u0027dic\u0027];\nconst nowLocal = DateTime.now().setZone(tz);\n\nconst rows = $input.all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst out = [];\n\nfor (const r of rows) {\n  const chatId = String(r.chatId || \u0027\u0027).trim();\n  const status = String(r.status || \u0027\u0027).toLowerCase();\n  if (!chatId || chatId === adminChatId) continue;\n  if (Boolean(r.keepForever)) continue;\n  if (![\u0027available\u0027, \u0027tracking\u0027].includes(status)) continue;\n  if (!r.expiresAt) continue;\n\n  const expDt = DateTime.fromISO(String(r.expiresAt)).setZone(tz);\n  if (!expDt.isValid) continue;\n\n  const hrsLeft = expDt.diff(nowLocal, \u0027hours\u0027).hours;\n  const expDateHuman = `${expDt.day} ${months[expDt.month - 1]}`;\n  const mediaType = r.mediaType === \u0027tv\u0027 ? \u0027tv\u0027 : \u0027movie\u0027;\n\n  const base = {\n    rowId: Number(r.id),\n    chatId,\n    userName: String(r.userName || \u0027Usuario\u0027).trim(),\n    mediaType,\n    tmdbId: String(r.tmdbId || \u0027\u0027).trim(),\n    title: String(r.title || \u0027Contenido\u0027).trim(),\n    year: String(r.year || \u0027\u0027).trim(),\n    season: String(r.season || \u0027\u0027).trim(),\n    seerrRequestId: String(r.seerrRequestId || \u0027\u0027).trim(),\n    hoursLeft: Math.max(1, Math.ceil(hrsLeft)),\n    expDateHuman\n  };\n\n  if (hrsLeft \u003c= 0) {\n    out.push({ json: { ...base, action: mediaType === \u0027tv\u0027 ? \u0027expire_tv\u0027 : \u0027expire_movie\u0027 } });\n  } else if (hrsLeft \u003c= 24 \u0026\u0026 !Boolean(r.reminderSent)) {\n    out.push({ json: { ...base, action: \u0027remind\u0027 } });\n  }\n}\n\nreturn out;"
+                                     },
+                      "notes":  "Multi-item scan over jellybot_requests: strictly excludes admin and keepForever rows; emits 24h reminders or expired movie/TV cleanup actions."
+                  },
+                  {
+                      "id":  "b80747f6-b820-4a06-a5b8-fdccf274f424",
+                      "name":  "Route Action",
+                      "type":  "n8n-nodes-base.switch",
+                      "typeVersion":  3.2,
+                      "position":  [
+                                       720,
+                                       320
+                                   ],
+                      "parameters":  {
+                                         "mode":  "rules",
+                                         "rules":  {
+                                                       "values":  [
+                                                                      {
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "remind",
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict"
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "leftValue":  "={{ $(\u0027Classify Due Actions\u0027).item.json.action }}",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals"
+                                                                                                                                 },
+                                                                                                                    "rightValue":  "remind"
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         }
+                                                                      },
+                                                                      {
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "expire_movie",
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict"
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "leftValue":  "={{ $(\u0027Classify Due Actions\u0027).item.json.action }}",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals"
+                                                                                                                                 },
+                                                                                                                    "rightValue":  "expire_movie"
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         }
+                                                                      },
+                                                                      {
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "expire_tv",
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict"
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "leftValue":  "={{ $(\u0027Classify Due Actions\u0027).item.json.action }}",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals"
+                                                                                                                                 },
+                                                                                                                    "rightValue":  "expire_tv"
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         }
+                                                                      }
+                                                                  ]
+                                                   },
+                                         "options":  {
+                                                         "fallbackOutput":  "extra",
+                                                         "ignoreCase":  false,
+                                                         "renameFallbackOutput":  "ignored_action"
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "ba07a687-8f83-4806-a61e-77297f7fa389",
+                      "name":  "Mark Reminder Sent",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       1500,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "id",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ String($(\u0027Classify Due Actions\u0027).item.json.rowId) }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "value":  {
+                                                                       "reminderSent":  true
+                                                                   },
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "reminderSent",
+                                                                            "displayName":  "reminderSent",
+                                                                            "type":  "boolean",
+                                                                            "display":  true,
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "canBeUsedToMatch":  true
+                                                                        }
+                                                                    ]
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "75494470-f2bc-44fc-b98e-f0fdf8fda7fd",
+                      "name":  "Send 24h Reminder to Guest",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1024,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Classify Due Actions\u0027).item.json.chatId }}",
+                                         "text":  "={{ (() =\u003e {\n        const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n        const it = $(\u0027Classify Due Actions\u0027).item.json;\n        const icon = it.mediaType === \u0027tv\u0027 ? \u0027📺\u0027 : \u0027🎬\u0027;\n        const yr = it.year ? ` (${esc(it.year)})` : \u0027\u0027;\n        const sTxt = it.mediaType === \u0027tv\u0027 \u0026\u0026 it.season ? ` — \u003cb\u003eTemporada ${esc(it.season)}\u003c/b\u003e` : \u0027\u0027;\n        return `⏰ \u003cb\u003eRecordatorio de vencimiento\u003c/b\u003e\\n\\n${icon} \u003cb\u003e${esc(it.title)}\u003c/b\u003e${yr}${sTxt}\\n\\nTe quedan aprox. \u003cb\u003e${it.hoursLeft} h\u003c/b\u003e (hasta el \u003cb\u003e${esc(it.expDateHuman)}\u003c/b\u003e) para verla en Jellyfin antes de que se libere espacio del servidor 🍿`;\n      })() }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "1515c863-fcc8-459a-ae08-d37977d3ebda",
+                      "name":  "Send 24h Reminder to Admin",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1740,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "YOUR_ADMIN_TELEGRAM_CHAT_ID",
+                                         "text":  "={{ (() =\u003e {\n        const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n        const it = $(\u0027Classify Due Actions\u0027).item.json;\n        const icon = it.mediaType === \u0027tv\u0027 ? \u0027📺\u0027 : \u0027🎬\u0027;\n        const yr = it.year ? ` (${esc(it.year)})` : \u0027\u0027;\n        const sTxt = it.mediaType === \u0027tv\u0027 \u0026\u0026 it.season ? ` — \u003cb\u003eTemporada ${esc(it.season)}\u003c/b\u003e` : \u0027\u0027;\n        return `⏰ \u003cb\u003eVence en aprox. ${it.hoursLeft} h\u003c/b\u003e\\n\\n${icon} \u003cb\u003e${esc(it.title)}\u003c/b\u003e${yr}${sTxt}\\n👤 Solicitada por: \u003cb\u003e${esc(it.userName)}\u003c/b\u003e\\n\\nSi quieres conservarla permanentemente, pulsa \u003cb\u003e📌 Conservar\u003c/b\u003e.`;\n      })() }}",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "📌 Conservar",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ \u0027keep|\u0027 + String($(\u0027Classify Due Actions\u0027).item.json.rowId) }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "bdeeb136-ade5-4e0f-a7bd-e616fb1561aa",
+                      "name":  "Notify Movie Expired (Guest)",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1990,
+                                       550
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Classify Due Actions\u0027).item.json.chatId }}",
+                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const outcome = $(\u0027Expire through safe deletion\u0027).item.json;\n  const it = $(\u0027Classify Due Actions\u0027).item.json;\n  const rew = $(\u0027Apply Expiry Penalty\u0027).item.json || {};\n  let rewLine = \u0027\u0027;\n  if (!rew.skipped \u0026\u0026 rew.pointsChanged) {\n    rewLine = rew.tierChanged \u0026\u0026 rew.direction === \u0027down\u0027\n      ? `\\n\\n♻️ \u003cb\u003ePuntos de reciclaje:\u003c/b\u003e bajaste a \u003cb\u003e${rew.newPoints}/10\u003c/b\u003e (-1 por vencimiento) y tu nivel pasó a \u003cb\u003e${esc(rew.tierLabel)}\u003c/b\u003e \u003ci\u003e(${esc(rew.tierSummary)})\u003c/i\u003e.\\n\u003ci\u003eRecicla tus próximos títulos al terminarlos para volver a subir.\u003c/i\u003e`\n      : `\\n\\n♻️ \u003cb\u003ePuntos de reciclaje:\u003c/b\u003e \u003cb\u003e${rew.newPoints}/10\u003c/b\u003e (-1 por vencimiento · \u003cb\u003e${esc(rew.tierLabel)}\u003c/b\u003e).`;\n  } else if (!rew.skipped) {\n    rewLine = `\\n\\n💡 \u003ci\u003eTip: al terminar una solicitud, elige \u003cb\u003e♻️ Reciclar espacio\u003c/b\u003e para ganar puntos (+1 peli / +2 serie) y subir tu cuota semanal.\u003c/i\u003e`;\n  }\n  if (outcome.sharedWithOtherUser || !outcome.filesDeleted) {\n    return \u0027⏳ Solicitud vencida · \u003cb\u003e\u0027 + esc(it.title) + \u0027\u003c/b\u003e\u0027 + (outcome.sharedWithOtherUser ? \u0027 · Se conserva el contenido compartido.\u0027 : \u0027 · Solicitud cerrada sin confirmar archivos liberados.\u0027) + rewLine;\n  }\n  const yr = it.year ? ` (${esc(it.year)})` : \u0027\u0027;\n  return `🗑️ \u003cb\u003eContenido retirado del servidor\u003c/b\u003e\\n\\n🎬 \u003cb\u003e${esc(it.title)}\u003c/b\u003e${yr} cumplió su plazo de 3 días y fue eliminada para liberar espacio.\\n\\nSi te faltó verla, puedes volver a solicitarla cuando gustes 😊${rewLine}`;\n})() }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "7b71a36f-208d-4369-a512-d0f0be28821a",
+                      "name":  "Notify Movie Expired (Admin)",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       2240,
+                                       550
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "YOUR_ADMIN_TELEGRAM_CHAT_ID",
+                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const outcome = $(\u0027Expire through safe deletion\u0027).item.json;\n  const it = $(\u0027Classify Due Actions\u0027).item.json;\n  const rew = $(\u0027Apply Expiry Penalty\u0027).item.json || {};\n  const rewTxt = !rew.skipped \u0026\u0026 rew.pointsChanged\n    ? `\\n♻️ Puntos: \u003cb\u003e${rew.newPoints}/10\u003c/b\u003e (-1)${rew.tierChanged ? ` · Bajó a \u003cb\u003e${esc(rew.tierLabel)}\u003c/b\u003e${rew.seerrSynced ? \u0027 (cuota Seerr actualizada)\u0027 : \u0027\u0027}` : \u0027\u0027}`\n    : \u0027\u0027;\n  if (outcome.sharedWithOtherUser || !outcome.filesDeleted) {\n    return \u0027⏳ Solicitud vencida · \u003cb\u003e\u0027 + esc(it.title) + \u0027\u003c/b\u003e\u0027 + (outcome.sharedWithOtherUser ? \u0027 · Se conserva el contenido compartido.\u0027 : \u0027 · Solicitud cerrada sin confirmar archivos liberados.\u0027) + rewTxt;\n  }\n  const yr = it.year ? ` (${esc(it.year)})` : \u0027\u0027;\n  return `🗑️ \u003cb\u003ePelícula expirada y eliminada\u003c/b\u003e\\n\\n🎬 \u003cb\u003e${esc(it.title)}\u003c/b\u003e${yr}\\n👤 Solicitada por: \u003cb\u003e${esc(it.userName)}\u003c/b\u003e${rewTxt}\\n\u003ci\u003eSolicitud cerrada. Actualización de Jellyfin ${outcome.refreshAccepted ? \u0027solicitada\u0027 : \u0027pendiente\u0027}.\u003c/i\u003e`;\n})() }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "447aec36-247a-4b95-9a1a-92efe081d231",
+                      "name":  "Notify TV Expired (Guest)",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1990,
+                                       290
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Classify Due Actions\u0027).item.json.chatId }}",
+                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const outcome = $(\u0027Expire through safe deletion\u0027).item.json;\n  const it = $(\u0027Classify Due Actions\u0027).item.json;\n  const rew = $(\u0027Apply Expiry Penalty\u0027).item.json || {};\n  let rewLine = \u0027\u0027;\n  if (!rew.skipped \u0026\u0026 rew.pointsChanged) {\n    rewLine = rew.tierChanged \u0026\u0026 rew.direction === \u0027down\u0027\n      ? `\\n\\n♻️ \u003cb\u003ePuntos de reciclaje:\u003c/b\u003e bajaste a \u003cb\u003e${rew.newPoints}/10\u003c/b\u003e (-1 por vencimiento) y tu nivel pasó a \u003cb\u003e${esc(rew.tierLabel)}\u003c/b\u003e \u003ci\u003e(${esc(rew.tierSummary)})\u003c/i\u003e.\\n\u003ci\u003eRecicla tus próximos títulos al terminarlos para volver a subir.\u003c/i\u003e`\n      : `\\n\\n♻️ \u003cb\u003ePuntos de reciclaje:\u003c/b\u003e \u003cb\u003e${rew.newPoints}/10\u003c/b\u003e (-1 por vencimiento · \u003cb\u003e${esc(rew.tierLabel)}\u003c/b\u003e).`;\n  } else if (!rew.skipped) {\n    rewLine = `\\n\\n💡 \u003ci\u003eTip: al terminar una solicitud, elige \u003cb\u003e♻️ Reciclar espacio\u003c/b\u003e para ganar puntos (+1 peli / +2 serie) y subir tu cuota semanal.\u003c/i\u003e`;\n  }\n  if (outcome.sharedWithOtherUser || !outcome.filesDeleted) {\n    return \u0027⏳ Solicitud vencida · \u003cb\u003e\u0027 + esc(it.title) + \u0027\u003c/b\u003e\u0027 + (it.season ? \u0027 · T\u0027 + esc(it.season) : \u0027\u0027) + (outcome.sharedWithOtherUser ? \u0027 · Se conserva el contenido compartido.\u0027 : \u0027 · Solicitud cerrada sin confirmar archivos liberados.\u0027) + rewLine;\n  }\n  const yr = it.year ? ` (${esc(it.year)})` : \u0027\u0027;\n  const sTxt = it.season ? ` — \u003cb\u003eTemporada ${esc(it.season)}\u003c/b\u003e` : \u0027\u0027;\n  return `🗑️ \u003cb\u003eTemporada retirada del servidor\u003c/b\u003e\\n\\n📺 \u003cb\u003e${esc(it.title)}\u003c/b\u003e${yr}${sTxt} cumplió su plazo de 7 días y fue eliminada para liberar espacio.\\n\\nSi te faltó terminarla, puedes volver a solicitarla cuando gustes 😊${rewLine}`;\n})() }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "57b09008-4ba2-4309-a1b1-7da763e869a0",
+                      "name":  "Notify TV Expired (Admin)",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       2240,
+                                       290
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "YOUR_ADMIN_TELEGRAM_CHAT_ID",
+                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const outcome = $(\u0027Expire through safe deletion\u0027).item.json;\n  const it = $(\u0027Classify Due Actions\u0027).item.json;\n  const rew = $(\u0027Apply Expiry Penalty\u0027).item.json || {};\n  const rewTxt = !rew.skipped \u0026\u0026 rew.pointsChanged\n    ? `\\n♻️ Puntos: \u003cb\u003e${rew.newPoints}/10\u003c/b\u003e (-1)${rew.tierChanged ? ` · Bajó a \u003cb\u003e${esc(rew.tierLabel)}\u003c/b\u003e${rew.seerrSynced ? \u0027 (cuota Seerr actualizada)\u0027 : \u0027\u0027}` : \u0027\u0027}`\n    : \u0027\u0027;\n  if (outcome.sharedWithOtherUser || !outcome.filesDeleted) {\n    return \u0027⏳ Solicitud vencida · \u003cb\u003e\u0027 + esc(it.title) + \u0027\u003c/b\u003e\u0027 + (it.season ? \u0027 · T\u0027 + esc(it.season) : \u0027\u0027) + (outcome.sharedWithOtherUser ? \u0027 · Se conserva el contenido compartido.\u0027 : \u0027 · Solicitud cerrada sin confirmar archivos liberados.\u0027) + rewTxt;\n  }\n  const yr = it.year ? ` (${esc(it.year)})` : \u0027\u0027;\n  const sTxt = it.season ? ` — \u003cb\u003eTemporada ${esc(it.season)}\u003c/b\u003e` : \u0027\u0027;\n  return `🗑️ \u003cb\u003eTemporada expirada y eliminada\u003c/b\u003e\\n\\n📺 \u003cb\u003e${esc(it.title)}\u003c/b\u003e${yr}${sTxt}\\n👤 Solicitada por: \u003cb\u003e${esc(it.userName)}\u003c/b\u003e${rewTxt}\\n\u003ci\u003eSolicitud cerrada. Actualización de Jellyfin ${outcome.refreshAccepted ? \u0027solicitada\u0027 : \u0027pendiente\u0027}.\u003c/i\u003e`;\n})() }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "e117f02c-dbf2-4090-bf2e-7a87bce9e837",
+                      "name":  "Reminder delivered?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1260,
+                                       30
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 !!($json.message_id || $json.result?.message_id || $json.ok===true) }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "0c32e6e9-db07-44ad-bf0a-c87ec3c04809",
+                      "name":  "Expire through safe deletion",
+                      "type":  "n8n-nodes-base.executeWorkflow",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1040,
+                                       490
+                                   ],
+                      "parameters":  {
+                                         "mode":  "each",
+                                         "options":  {
+                                                         "waitForSubWorkflow":  true
+                                                     },
+                                         "source":  "database",
+                                         "workflowId":  {
+                                                            "__rl":  true,
+                                                            "cachedResultName":  "Delete Media From Arr And Seerr v2.1",
+                                                            "mode":  "id",
+                                                            "value":  "3HL9UUchJaTuUZZ6"
+                                                        },
+                                         "workflowInputs":  {
+                                                                "mappingMode":  "defineBelow",
+                                                                "matchingColumns":  [
+
+                                                                                    ],
+                                                                "schema":  [
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "rowId",
+                                                                                   "id":  "rowId",
+                                                                                   "required":  false,
+                                                                                   "type":  "number"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "mediaType",
+                                                                                   "id":  "mediaType",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "tmdbId",
+                                                                                   "id":  "tmdbId",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "season",
+                                                                                   "id":  "season",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "seerrRequestId",
+                                                                                   "id":  "seerrRequestId",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "newStatus",
+                                                                                   "id":  "newStatus",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "recycledByUser",
+                                                                                   "id":  "recycledByUser",
+                                                                                   "required":  false,
+                                                                                   "type":  "boolean"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "chatId",
+                                                                                   "id":  "chatId",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ],
+                                                                "value":  {
+                                                                              "rowId":  "={{ Number($json.rowId) }}",
+                                                                              "chatId":  "={{ String($json.chatId) }}",
+                                                                              "mediaType":  "={{ $json.mediaType }}",
+                                                                              "tmdbId":  "={{ $json.tmdbId }}",
+                                                                              "season":  "={{ $json.season }}",
+                                                                              "seerrRequestId":  "={{ $json.seerrRequestId }}",
+                                                                              "newStatus":  "expired",
+                                                                              "recycledByUser":  false
+                                                                          }
+                                                            }
+                                     },
+                      "onError":  "continueRegularOutput"
+                  },
+                  {
+                      "id":  "8bd30126-ee21-4a0f-b0b0-6bbf661c096b",
+                      "name":  "Expiry committed?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1290,
+                                       490
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ $json.ok === true }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "91f63c12-9326-4bc5-81f2-9da3c9e19daf",
+                      "name":  "Expired TV?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1740,
+                                       430
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ $(\u0027Classify Due Actions\u0027).item.json.mediaType === \u0027tv\u0027 }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "30ee088c-d6db-4bac-856a-2d05d40737a2",
+                      "name":  "Apply Expiry Penalty",
+                      "type":  "n8n-nodes-base.executeWorkflow",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1510,
+                                       490
+                                   ],
+                      "parameters":  {
+                                         "mode":  "each",
+                                         "options":  {
+                                                         "waitForSubWorkflow":  true
+                                                     },
+                                         "source":  "database",
+                                         "workflowId":  {
+                                                            "__rl":  true,
+                                                            "cachedResultName":  "Apply Reward Tier Update v2.1",
+                                                            "mode":  "id",
+                                                            "value":  "3TH7xKoRUeSktOJj"
+                                                        },
+                                         "workflowInputs":  {
+                                                                "mappingMode":  "defineBelow",
+                                                                "matchingColumns":  [
+
+                                                                                    ],
+                                                                "schema":  [
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "mode",
+                                                                                   "id":  "mode",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "chatId",
+                                                                                   "id":  "chatId",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "delta",
+                                                                                   "id":  "delta",
+                                                                                   "required":  false,
+                                                                                   "type":  "number"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "targetTier",
+                                                                                   "id":  "targetTier",
+                                                                                   "required":  false,
+                                                                                   "type":  "number"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "direction",
+                                                                                   "id":  "direction",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "seerrUserId",
+                                                                                   "id":  "seerrUserId",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "display":  true,
+                                                                                   "displayName":  "seerrUrl",
+                                                                                   "id":  "seerrUrl",
+                                                                                   "required":  false,
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ],
+                                                                "value":  {
+                                                                              "chatId":  "={{ String($(\u0027Classify Due Actions\u0027).item.json.chatId || \u0027\u0027) }}",
+                                                                              "delta":  "={{ -1 }}",
+                                                                              "direction":  "down",
+                                                                              "mode":  "apply_delta",
+                                                                              "seerrUrl":  "http://YOUR_SEERR_HOST:5055",
+                                                                              "seerrUserId":  "",
+                                                                              "targetTier":  "={{ 0 }}"
+                                                                          }
+                                                            }
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "Every 6 Hours":  {
+                                              "main":  [
+                                                           [
+                                                               {
+                                                                   "node":  "Load Guest Requests",
+                                                                   "type":  "main",
+                                                                   "index":  0
+                                                               }
+                                                           ]
+                                                       ]
+                                          },
+                        "Load Guest Requests":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Classify Due Actions",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Classify Due Actions":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Route Action",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Route Action":  {
+                                             "main":  [
+                                                          [
+                                                              {
+                                                                  "node":  "Send 24h Reminder to Guest",
+                                                                  "type":  "main",
+                                                                  "index":  0
+                                                              }
+                                                          ],
+                                                          [
+                                                              {
+                                                                  "node":  "Expire through safe deletion",
+                                                                  "type":  "main",
+                                                                  "index":  0
+                                                              }
+                                                          ],
+                                                          [
+                                                              {
+                                                                  "node":  "Expire through safe deletion",
+                                                                  "type":  "main",
+                                                                  "index":  0
+                                                              }
+                                                          ]
+                                                      ]
+                                         },
+                        "Mark Reminder Sent":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "Send 24h Reminder to Admin",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "Send 24h Reminder to Guest":  {
+                                                           "main":  [
+                                                                        [
+                                                                            {
+                                                                                "node":  "Reminder delivered?",
+                                                                                "type":  "main",
+                                                                                "index":  0
+                                                                            }
+                                                                        ]
+                                                                    ]
+                                                       },
+                        "Notify Movie Expired (Guest)":  {
+                                                             "main":  [
+                                                                          [
+                                                                              {
+                                                                                  "node":  "Notify Movie Expired (Admin)",
+                                                                                  "type":  "main",
+                                                                                  "index":  0
+                                                                              }
+                                                                          ]
+                                                                      ]
+                                                         },
+                        "Notify TV Expired (Guest)":  {
+                                                          "main":  [
+                                                                       [
+                                                                           {
+                                                                               "node":  "Notify TV Expired (Admin)",
+                                                                               "type":  "main",
+                                                                               "index":  0
+                                                                           }
+                                                                       ]
+                                                                   ]
+                                                      },
+                        "Reminder delivered?":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Mark Reminder Sent",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Expire through safe deletion":  {
+                                                             "main":  [
+                                                                          [
+                                                                              {
+                                                                                  "node":  "Expiry committed?",
+                                                                                  "type":  "main",
+                                                                                  "index":  0
+                                                                              }
+                                                                          ]
+                                                                      ]
+                                                         },
+                        "Expired TV?":  {
+                                            "main":  [
+                                                         [
+                                                             {
+                                                                 "node":  "Notify TV Expired (Guest)",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ],
+                                                         [
+                                                             {
+                                                                 "node":  "Notify Movie Expired (Guest)",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ]
+                                                     ]
+                                        },
+                        "Expiry committed?":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Apply Expiry Penalty",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Apply Expiry Penalty":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Expired TV?",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "timezone":  "America/Mexico_City",
+                     "saveDataSuccessExecution":  "none",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "saveDataErrorExecution":  "all"
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "a0e73ac3-4a29-44d1-9aed-2d9fa75b28c6",
+                           "name":  "Avisos de vencimiento",
+                           "nodeNames":  [
+                                             "Send 24h Reminder to Guest",
+                                             "Reminder delivered?",
+                                             "Mark Reminder Sent",
+                                             "Send 24h Reminder to Admin"
+                                         ]
+                       },
+                       {
+                           "id":  "4ab032aa-aada-4b0f-854d-8627f2941578",
+                           "name":  "Caducidad verificada",
+                           "nodeNames":  [
+                                             "Expire through safe deletion",
+                                             "Expiry committed?",
+                                             "Apply Expiry Penalty",
+                                             "Expired TV?"
+                                         ],
+                           "description":  "Ejecuta borrado seguro, descuenta -1 punto de reciclaje (Opción B) y separa avisos de peli vs serie"
+                       }
+                   ]
+}

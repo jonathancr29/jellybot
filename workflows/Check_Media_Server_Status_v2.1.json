@@ -1,0 +1,411 @@
+﻿{
+    "name":  "Check Media Server Status v2.1",
+    "description":  "JellyBot 2.1 · Check Media Server Status v2.1 · JellyBot v2.1 modular n8n workflow.",
+    "nodes":  [
+                  {
+                      "id":  "c0b033ca-17e7-407c-8df4-7a37f856a8df",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       0,
+                                       80
+                                   ],
+                      "parameters":  {
+                                         "inputSource":  "workflowInputs",
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "includeAll",
+                                                                                   "type":  "boolean"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "5905f77e-7679-4e50-a06c-c6bd48758830",
+                      "name":  "Check Jellyfin Public",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       272,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "https://jellyfin.example.com/System/Info/Public",
+                                         "authentication":  "none",
+                                         "options":  {
+                                                         "timeout":  3500,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true,
+                                                                                           "outputPropertyName":  "body",
+                                                                                           "responseFormat":  "text"
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "f989e159-a800-4098-8f38-41aaa7e459c0",
+                      "name":  "Check Jellyfin Local",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       496,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_JELLYFIN_HOST:8096/System/Info/Public",
+                                         "authentication":  "none",
+                                         "options":  {
+                                                         "timeout":  3500,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true,
+                                                                                           "outputPropertyName":  "body",
+                                                                                           "responseFormat":  "text"
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "f40f7aff-a906-41c4-a299-fb3fdd99ba0f",
+                      "name":  "Include All Services?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       752,
+                                       80
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-include-all",
+                                                                                   "leftValue":  "={{ Boolean($(\u0027When Executed by Another Workflow\u0027).first().json.includeAll) }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "31d38efe-220f-4cde-a76f-efb964722429",
+                      "name":  "Check Seerr",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       1024,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_SEERR_HOST:5055/api/v1/status",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  3500,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SEERR_CREDENTIAL_ID",
+                                                                 "name":  "Seer API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "cfe0279d-0168-4f34-8147-b4bfe935f310",
+                      "name":  "Check Radarr",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       1248,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_RADARR_HOST:7878/api/v3/system/status",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  3500,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_RADARR_CREDENTIAL_ID",
+                                                                 "name":  "Radarr API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "39148ef7-f343-45a1-9da9-45979a304e8a",
+                      "name":  "Check Sonarr",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       1472,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_SONARR_HOST:8989/api/v3/system/status",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  3500,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SONARR_CREDENTIAL_ID",
+                                                                 "name":  "Sonarr API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "8520edee-75f1-454e-a61d-131acaa49005",
+                      "name":  "Check Prowlarr",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       1696,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_PROWLARR_HOST:9696/ping",
+                                         "authentication":  "none",
+                                         "options":  {
+                                                         "timeout":  3500,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "3c9ff30f-a1ef-4533-8105-a45ab2b5935e",
+                      "name":  "Check qBittorrent",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       1920,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_QBITTORRENT_HOST:8080/api/v2/app/version",
+                                         "authentication":  "none",
+                                         "options":  {
+                                                         "timeout":  3500,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "074cbb57-4b1f-4b33-a0df-b60427760b41",
+                      "name":  "Format Status Report",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1504,
+                                       80
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "language":  "javaScript",
+                                         "jsCode":  "const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst includeAll = Boolean($(\u0027When Executed by Another Workflow\u0027).first()?.json?.includeAll);\nconst checkedAt = DateTime.now().setZone(\u0027America/Mexico_City\u0027).toFormat(\u0027HH:mm:ss\u0027);\n\nconst shortReason = (err) =\u003e {\n  const raw = String(err?.code || err?.cause?.code || err?.message || err || \u0027\u0027).trim();\n  if (/ECONNREFUSED/i.test(raw)) return \u0027conexión rechazada\u0027;\n  if (/ETIMEDOUT|ECONNABORTED|timeout|ABORT_ERR|ESOCKETTIMEDOUT/i.test(raw)) return \u0027tiempo agotado\u0027;\n  if (/ENOTFOUND|EAI_AGAIN/i.test(raw)) return \u0027host no encontrado\u0027;\n  if (/EHOSTUNREACH|ENETUNREACH/i.test(raw)) return \u0027host inalcanzable\u0027;\n  if (/CERT|SSL|TLS/i.test(raw)) return \u0027error SSL\u0027;\n  return raw ? raw.slice(0, 48) : \u0027sin respuesta\u0027;\n};\n\nconst extractVerFromBody = (body) =\u003e {\n  if (!body) return \u0027\u0027;\n  if (typeof body === \u0027object\u0027) {\n    const v = body.version || body.Version || \u0027\u0027;\n    return v ? String(v).trim() : \u0027\u0027;\n  }\n  const s = String(body).trim();\n  if (!s) return \u0027\u0027;\n  if (s.startsWith(\u0027{\u0027)) {\n    try {\n      const parsed = JSON.parse(s);\n      const v = parsed?.version || parsed?.Version || \u0027\u0027;\n      if (v) return String(v).trim();\n    } catch (e) {}\n  }\n  if (/^v?\\d+\\.\\d+/.test(s) \u0026\u0026 s.length \u003c= 32) return s;\n  return \u0027\u0027;\n};\n\nconst evalProbe = (nodeName, label, acceptCodes, extractVersion) =\u003e {\n  let item = null;\n  try {\n    item = $(nodeName).first()?.json || null;\n  } catch (e) {\n    return { label, ok: false, statusCode: 0, version: \u0027\u0027, reason: \u0027no consultado\u0027 };\n  }\n  if (!item || item.error) {\n    return { label, ok: false, statusCode: 0, version: \u0027\u0027, reason: shortReason(item?.error) };\n  }\n  const code = Number(item.statusCode || 0);\n  const ok = acceptCodes.includes(code);\n  const version = ok \u0026\u0026 extractVersion ? extractVerFromBody(item.body) : \u0027\u0027;\n  const reason = ok ? \u0027\u0027 : (code ? (\u0027HTTP \u0027 + code) : \u0027sin respuesta\u0027);\n  return { label, ok, statusCode: code, version, reason };\n};\n\nconst jfLocal = evalProbe(\u0027Check Jellyfin Local\u0027, \u0027Jellyfin (Local)\u0027, [200], true);\n\nif (!includeAll) {\n  const jfOnline = jfLocal.ok;\n  const lines = [\n    \u0027📡 \u003cb\u003eEstado del servidor\u003c/b\u003e\u0027,\n    \u0027\u0027,\n    jfOnline\n      ? \u0027🟢 \u003cb\u003eJellyfin\u003c/b\u003e — En línea\u0027\n      : \u0027🔴 \u003cb\u003eJellyfin\u003c/b\u003e — Fuera de línea\u0027,\n  ];\n  if (!jfOnline) {\n    lines.push(\u0027\u0027, \u0027\u003ci\u003eSi el problema persiste, puedes avisar al administrador con /reportar.\u003c/i\u003e\u0027);\n  }\n  lines.push(\u0027\u0027, \u0027🕒 \u003ci\u003eActualizado: \u0027 + checkedAt + \u0027\u003c/i\u003e\u0027);\n  return [{\n    json: {\n      ok: true,\n      includeAll: false,\n      allOnline: jfOnline,\n      jellyfinOnline: jfOnline,\n      checkedAt,\n      services: [jfLocal],\n      msgText: lines.join(\u0027\\n\u0027),\n    },\n  }];\n}\n\nconst jfPublic = evalProbe(\u0027Check Jellyfin Public\u0027, \u0027Jellyfin (Público)\u0027, [200], true);\nconst seerr = evalProbe(\u0027Check Seerr\u0027, \u0027Seerr\u0027, [200], true);\nconst radarr = evalProbe(\u0027Check Radarr\u0027, \u0027Radarr\u0027, [200], true);\nconst sonarr = evalProbe(\u0027Check Sonarr\u0027, \u0027Sonarr\u0027, [200], true);\nconst prowlarr = evalProbe(\u0027Check Prowlarr\u0027, \u0027Prowlarr\u0027, [200], false);\nconst qbit = evalProbe(\u0027Check qBittorrent\u0027, \u0027qBittorrent\u0027, [200, 403], true);\n\nconst services = [jfLocal, jfPublic, seerr, radarr, sonarr, prowlarr, qbit];\nconst onlineCount = services.filter((s) =\u003e s.ok).length;\nconst allOnline = onlineCount === services.length;\n\nconst formatLine = (s) =\u003e {\n  if (s.ok) {\n    const ver = s.version ? \u0027 \u003ci\u003e(\u0027 + esc(s.version.startsWith(\u0027v\u0027) ? s.version : \u0027v\u0027 + s.version) + \u0027)\u003c/i\u003e\u0027 : \u0027\u0027;\n    return \u0027🟢 \u003cb\u003e\u0027 + esc(s.label) + \u0027\u003c/b\u003e — En línea\u0027 + ver;\n  }\n  const why = s.reason ? \u0027 \u003ci\u003e(\u0027 + esc(s.reason) + \u0027)\u003c/i\u003e\u0027 : \u0027\u0027;\n  return \u0027🔴 \u003cb\u003e\u0027 + esc(s.label) + \u0027\u003c/b\u003e — Fuera de línea\u0027 + why;\n};\n\nconst summaryLine = allOnline\n  ? \u0027✅ \u003cb\u003eTodos los servicios operativos (\u0027 + onlineCount + \u0027/\u0027 + services.length + \u0027)\u003c/b\u003e\u0027\n  : \u0027⚠️ \u003cb\u003e\u0027 + onlineCount + \u0027/\u0027 + services.length + \u0027 servicios en línea\u003c/b\u003e\u0027;\n\nconst lines = [\n  \u0027📡 \u003cb\u003eEstado del servidor\u003c/b\u003e\u0027,\n  \u0027\u0027,\n  ...services.map(formatLine),\n  \u0027\u0027,\n  summaryLine,\n  \u0027🕒 \u003ci\u003eActualizado: \u0027 + checkedAt + \u0027\u003c/i\u003e\u0027,\n];\n\nreturn [{\n  json: {\n    ok: true,\n    includeAll: true,\n    allOnline,\n    jellyfinOnline: jfLocal.ok,\n    checkedAt,\n    services,\n    msgText: lines.join(\u0027\\n\u0027),\n  },\n}];"
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "Check Jellyfin Local":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Include All Services?",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Include All Services?":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Check Jellyfin Public",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ],
+                                                                   [
+                                                                       {
+                                                                           "node":  "Format Status Report",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  },
+                        "Check Seerr":  {
+                                            "main":  [
+                                                         [
+                                                             {
+                                                                 "node":  "Check Radarr",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ]
+                                                     ]
+                                        },
+                        "Check Radarr":  {
+                                             "main":  [
+                                                          [
+                                                              {
+                                                                  "node":  "Check Sonarr",
+                                                                  "type":  "main",
+                                                                  "index":  0
+                                                              }
+                                                          ]
+                                                      ]
+                                         },
+                        "Check Sonarr":  {
+                                             "main":  [
+                                                          [
+                                                              {
+                                                                  "node":  "Check Prowlarr",
+                                                                  "type":  "main",
+                                                                  "index":  0
+                                                              }
+                                                          ]
+                                                      ]
+                                         },
+                        "Check Prowlarr":  {
+                                               "main":  [
+                                                            [
+                                                                {
+                                                                    "node":  "Check qBittorrent",
+                                                                    "type":  "main",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                           },
+                        "Check qBittorrent":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Format Status Report",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Check Jellyfin Local",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Check Jellyfin Public":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Check Seerr",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "timezone":  "America/Mexico_City",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC"
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "46d039ff-e97a-41b7-a5f0-c1ceada7b619",
+                           "name":  "Check admin stack and public URL",
+                           "nodeNames":  [
+                                             "Check Jellyfin Public",
+                                             "Check Seerr",
+                                             "Check Radarr",
+                                             "Check Sonarr",
+                                             "Check Prowlarr",
+                                             "Check qBittorrent"
+                                         ],
+                           "description":  "Admin-only health probes for public Jellyfin domain, Seerr, Radarr, Sonarr, Prowlarr, and qBittorrent"
+                       }
+                   ]
+}

@@ -1,0 +1,260 @@
+﻿{
+    "name":  "Search TMDB and Check Jellyfin v2.1",
+    "description":  "JellyBot 2.1 · Search TMDB and Check Jellyfin v2.1 · JellyBot v2.1 modular n8n workflow.",
+    "nodes":  [
+                  {
+                      "id":  "045886e0-49aa-4452-ae51-fc049c168f2a",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "inputSource":  "workflowInputs",
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "mode",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "query",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "mediaType",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "limit",
+                                                                                   "type":  "number"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "jellyfinUserId",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "jellyfinUrl",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "jellyfinPublicUrl",
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "4c468b3b-7976-4b1e-948f-ca3e1109c8c0",
+                      "name":  "Fetch TMDB Results",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       224,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ (() =\u003e {\n  // Consulta TMDB en modo search (título/saga), now_playing (cartelera MX) o trending (semanal)\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const mode = String(inp.mode || \u0027search\u0027).trim().toLowerCase();\n  const mt = String(inp.mediaType || \u0027movie\u0027).trim().toLowerCase();\n  const q = String(inp.query || \u0027\u0027).trim();\n\n  if (mode === \u0027now_playing\u0027) {\n    if (mt === \u0027tv\u0027) return \u0027https://api.themoviedb.org/3/trending/tv/week?language=es-MX\u0026page=1\u0027;\n    if (mt === \u0027all\u0027) return \u0027https://api.themoviedb.org/3/trending/all/week?language=es-MX\u0026page=1\u0027;\n    return \u0027https://api.themoviedb.org/3/movie/now_playing?language=es-MX\u0026region=MX\u0026page=1\u0027;\n  }\n  if (mode === \u0027trending\u0027) {\n    const tType = mt === \u0027tv\u0027 ? \u0027tv\u0027 : (mt === \u0027all\u0027 ? \u0027all\u0027 : \u0027movie\u0027);\n    return `https://api.themoviedb.org/3/trending/${tType}/week?language=es-MX\u0026page=1`;\n  }\n  const sType = mt === \u0027tv\u0027 ? \u0027tv\u0027 : (mt === \u0027all\u0027 ? \u0027multi\u0027 : \u0027movie\u0027);\n  return `https://api.themoviedb.org/3/search/${sType}?query=${encodeURIComponent(q)}\u0026language=es-MX\u0026include_adult=false\u0026page=1`;\n})() }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpBearerAuth",
+                                         "options":  {
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  3,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "httpBearerAuth":  {
+                                                                 "id":  "YOUR_TMDB_CREDENTIAL_ID",
+                                                                 "name":  "TMDB Read Access Token"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "021e5292-1c5b-4261-ada8-32e82afa4d39",
+                      "name":  "Fetch Jellyfin Catalog for Match",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       448,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ (() =\u003e {\n  // Trae ProviderIds y UserData del catálogo local (sin imágenes, hasta 5000 ítems) para cruzar disponibilidad exacta por TMDB ID\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const baseUrl = String(inp.jellyfinUrl || \u0027http://YOUR_JELLYFIN_HOST:8096\u0027).replace(/\\/+$/, \u0027\u0027);\n  const mt = String(inp.mediaType || \u0027all\u0027).trim().toLowerCase();\n  const types = mt === \u0027movie\u0027 ? \u0027Movie\u0027 : (mt === \u0027tv\u0027 ? \u0027Series\u0027 : \u0027Movie,Series\u0027);\n  const jfId = String(inp.jellyfinUserId || \u0027\u0027).trim();\n  const userPart = jfId ? `\u0026userId=${encodeURIComponent(jfId)}` : \u0027\u0027;\n  return `${baseUrl}/Items?Recursive=true\u0026IncludeItemTypes=${types}\u0026Fields=ProviderIds,UserData,OriginalTitle\u0026enableImages=false\u0026Limit=5000${userPart}`;\n})() }}",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  5000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "e00f588a-1bc4-49ec-9f06-9c7409acbff3",
+                      "name":  "Return Matched Results",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.5,
+                      "position":  [
+                                       672,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const mode = String(inp.mode || \u0027search\u0027).trim().toLowerCase();\n  const mt = String(inp.mediaType || \u0027movie\u0027).trim().toLowerCase();\n  const jfId = String(inp.jellyfinUserId || \u0027\u0027).trim();\n  const linked = Boolean(jfId);\n  const publicUrl = String(inp.jellyfinPublicUrl || \u0027https://jellyfin.example.com\u0027).replace(/\\/+$/, \u0027\u0027);\n\n  const tmdb = $(\u0027Fetch TMDB Results\u0027).first().json || {};\n  if (tmdb?.error || !Array.isArray(tmdb?.results)) {\n    return { ok: false, mode, error: \u0027tmdb_error\u0027, results: [] };\n  }\n\n  const jfResp = $(\u0027Fetch Jellyfin Catalog for Match\u0027).first().json || {};\n  const jellyfinChecked = !jfResp?.error \u0026\u0026 Array.isArray(jfResp?.Items);\n\n  const norm = (s) =\u003e String(s || \u0027\u0027).toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027).replace(/[^a-z0-9]/g, \u0027\u0027);\n  const jfByTmdb = new Map();\n  const jfByTitle = new Map();\n  if (jellyfinChecked) {\n    for (const it of jfResp.Items) {\n      const itType = it.Type === \u0027Series\u0027 ? \u0027tv\u0027 : \u0027movie\u0027;\n      const pid = it.ProviderIds || {};\n      const tid = String(pid.Tmdb || pid.tmdb || \u0027\u0027).trim();\n      if (tid) jfByTmdb.set(`${itType}:${tid}`, it);\n      const n1 = norm(it.Name);\n      if (n1) jfByTitle.set(`${itType}:${n1}`, it);\n      const n2 = norm(it.OriginalTitle);\n      if (n2) jfByTitle.set(`${itType}:${n2}`, it);\n    }\n  }\n\n  // Detalle real de temporadas de TMDB cuando el primer resultado de búsqueda es una serie\n  const tvDet = $(\u0027Fetch TMDB TV Seasons\u0027).isExecuted ? ($(\u0027Fetch TMDB TV Seasons\u0027).first().json || null) : null;\n  const tvDetId = tvDet \u0026\u0026 !tvDet.error \u0026\u0026 tvDet.id ? Number(tvDet.id) : 0;\n  let tvSeasonsInfo = null;\n  if (tvDetId \u0026\u0026 Array.isArray(tvDet.seasons)) {\n    const todayStr = DateTime.now().toFormat(\u0027yyyy-MM-dd\u0027);\n    const validSeasons = tvDet.seasons.filter(s =\u003e Number(s.season_number) \u003e= 1);\n    const parts = validSeasons.map(s =\u003e {\n      const num = Number(s.season_number);\n      const air = String(s.air_date || \u0027\u0027).trim();\n      const yr = air ? air.slice(0, 4) : \u0027sin fecha\u0027;\n      const eps = Number(s.episode_count) || 0;\n      const state = air \u0026\u0026 air \u003c= todayStr ? \u0027\u0027 : (air ? \u0027 - próxima\u0027 : \u0027\u0027);\n      return `T${num} (${yr}${eps ? `, ${eps} eps` : \u0027\u0027}${state})`;\n    });\n    tvSeasonsInfo = {\n      totalSeasons: Number(tvDet.number_of_seasons) || validSeasons.length,\n      seasonsSummary: parts.length \u003e 0 ? `${validSeasons.length} temporadas registradas en TMDB: ${parts.join(\u0027, \u0027)}` : \u0027\u0027\n    };\n  }\n\n  const rawLimit = Number(inp.limit);\n  const defaultLimit = mode === \u0027search\u0027 ? 8 : 10;\n  const limit = (Number.isFinite(rawLimit) \u0026\u0026 rawLimit \u003e= 1) ? Math.min(15, Math.floor(rawLimit)) : defaultLimit;\n\n  const filtered = tmdb.results.filter(r =\u003e r \u0026\u0026 r.media_type !== \u0027person\u0027).slice(0, limit);\n\n  const results = filtered.map((r, idx) =\u003e {\n    const itemType = r.media_type === \u0027tv\u0027 || mt === \u0027tv\u0027 ? \u0027tv\u0027 : \u0027movie\u0027;\n    const title = r.title || r.name || r.original_title || r.original_name || \u0027\u0027;\n    const originalTitle = r.original_title || r.original_name || \u0027\u0027;\n    const dateStr = r.release_date || r.first_air_date || \u0027\u0027;\n    const year = dateStr ? dateStr.slice(0, 4) : \u0027N/D\u0027;\n    const tid = String(r.id || \u0027\u0027);\n\n    const hit = jellyfinChecked\n      ? (jfByTmdb.get(`${itemType}:${tid}`) || jfByTitle.get(`${itemType}:${norm(title)}`) || jfByTitle.get(`${itemType}:${norm(originalTitle)}`) || null)\n      : null;\n\n    let watchStatus = \u0027\u0027;\n    if (hit \u0026\u0026 linked \u0026\u0026 hit.UserData) {\n      const ud = hit.UserData;\n      const pct = Math.round(Number(ud.PlayedPercentage) || 0);\n      const unplayed = Number(ud.UnplayedItemCount) || 0;\n      const lastDt = ud.LastPlayedDate ? DateTime.fromISO(ud.LastPlayedDate) : null;\n      const dStr = lastDt \u0026\u0026 lastDt.isValid ? lastDt.toFormat(\u0027dd/MM/yyyy\u0027) : \u0027\u0027;\n      if (ud.Played) {\n        watchStatus = `👀 Ya aparece como vista en tu cuenta${dStr ? ` (${dStr})` : \u0027\u0027}.`;\n      } else if (hit.Type === \u0027Series\u0027 \u0026\u0026 unplayed === 1 \u0026\u0026 (pct \u003e 0 || Number(ud.PlayCount) \u003e 0 || Boolean(ud.LastPlayedDate))) {\n        watchStatus = \u0027🔥 En progreso en tu cuenta: ¡falta solo 1 capítulo disponible para terminarla!\u0027;\n      } else if (hit.Type === \u0027Series\u0027 \u0026\u0026 unplayed \u003e 1 \u0026\u0026 (pct \u003e 0 || Boolean(ud.LastPlayedDate))) {\n        watchStatus = `▶️ En progreso en tu cuenta: faltan ${unplayed} capítulos disponibles.`;\n      } else if (pct \u003e 1 || Number(ud.PlaybackPositionTicks) \u003e 0) {\n        watchStatus = `▶️ La dejaste a medias en tu cuenta (${pct \u003e 0 ? pct + \u0027%\u0027 : \u0027en progreso\u0027}).`;\n      } else {\n        watchStatus = \u0027🆕 Todavía no aparece como vista en tu cuenta.\u0027;\n      }\n    }\n\n    const base = {\n      tmdbId: Number(r.id) || 0,\n      mediaType: itemType,\n      title,\n      originalTitle,\n      year,\n      rating: Number(r.vote_average) \u003e 0 ? Number(Number(r.vote_average).toFixed(1)) : null,\n      overview: (mode === \u0027search\u0027 \u0026\u0026 idx \u003c 3) ? String(r.overview || \u0027\u0027).trim().slice(0, 500) : \u0027\u0027,\n      posterUrl: (mode === \u0027search\u0027 \u0026\u0026 idx \u003c 3 \u0026\u0026 r.poster_path) ? `https://image.tmdb.org/t/p/w500${r.poster_path}` : \u0027\u0027,\n      inJellyfin: Boolean(hit),\n      jellyfinUrl: hit?.Id ? `${publicUrl}/web/index.html#!/details?id=${hit.Id}` : \u0027\u0027,\n      watchStatus\n    };\n    if (tvSeasonsInfo \u0026\u0026 Number(r.id) === tvDetId) {\n      base.totalSeasons = tvSeasonsInfo.totalSeasons;\n      base.seasonsSummary = tvSeasonsInfo.seasonsSummary;\n    }\n    return base;\n  });\n\n  return {\n    ok: true,\n    mode,\n    jellyfinChecked,\n    totalTmdbResults: Number(tmdb.total_results) || results.length,\n    results\n  };\n})() }}"
+                                     }
+                  },
+                  {
+                      "id":  "38d29783-dfe7-4184-82dd-1233c92d1f5f",
+                      "name":  "Is Top Result TV Search?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       560,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-is-tv-search",
+                                                                                   "leftValue":  "={{ (() =\u003e {\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const mode = String(inp.mode || \u0027search\u0027).trim().toLowerCase();\n  if (mode !== \u0027search\u0027) return false;\n  const mt = String(inp.mediaType || \u0027movie\u0027).trim().toLowerCase();\n  const results = Array.isArray($(\u0027Fetch TMDB Results\u0027).first().json?.results) ? $(\u0027Fetch TMDB Results\u0027).first().json.results : [];\n  const top = results.find(r =\u003e r \u0026\u0026 r.media_type !== \u0027person\u0027);\n  if (!top?.id) return false;\n  return top.media_type === \u0027tv\u0027 || mt === \u0027tv\u0027;\n})() }}",
+                                                                                   "operator":  {
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true,
+                                                                                                    "type":  "boolean"
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "4f0f464d-4763-429d-a572-b188626a437f",
+                      "name":  "Fetch TMDB TV Seasons",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       784,
+                                       -96
+                                   ],
+                      "parameters":  {
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpBearerAuth",
+                                         "method":  "GET",
+                                         "options":  {
+                                                         "timeout":  8000
+                                                     },
+                                         "url":  "={{ (() =\u003e {\n  const results = Array.isArray($(\u0027Fetch TMDB Results\u0027).first().json?.results) ? $(\u0027Fetch TMDB Results\u0027).first().json.results : [];\n  const top = results.find(r =\u003e r \u0026\u0026 r.media_type !== \u0027person\u0027);\n  return `https://api.themoviedb.org/3/tv/${encodeURIComponent(String(top?.id || \u0027\u0027))}?language=es-MX`;\n})() }}"
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "httpBearerAuth":  {
+                                                                 "id":  "YOUR_TMDB_CREDENTIAL_ID",
+                                                                 "name":  "TMDB Read Access Token"
+                                                             }
+                                      }
+                  }
+              ],
+    "connections":  {
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Fetch TMDB Results",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Fetch TMDB Results":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "Fetch Jellyfin Catalog for Match",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "Fetch Jellyfin Catalog for Match":  {
+                                                                 "main":  [
+                                                                              [
+                                                                                  {
+                                                                                      "node":  "Is Top Result TV Search?",
+                                                                                      "type":  "main",
+                                                                                      "index":  0
+                                                                                  }
+                                                                              ]
+                                                                          ]
+                                                             },
+                        "Is Top Result TV Search?":  {
+                                                         "main":  [
+                                                                      [
+                                                                          {
+                                                                              "node":  "Fetch TMDB TV Seasons",
+                                                                              "type":  "main",
+                                                                              "index":  0
+                                                                          }
+                                                                      ],
+                                                                      [
+                                                                          {
+                                                                              "node":  "Return Matched Results",
+                                                                              "type":  "main",
+                                                                              "index":  0
+                                                                          }
+                                                                      ]
+                                                                  ]
+                                                     },
+                        "Fetch TMDB TV Seasons":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Return Matched Results",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "saveDataSuccessExecution":  "none",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "timezone":  "America/Mexico_City"
+                 }
+}

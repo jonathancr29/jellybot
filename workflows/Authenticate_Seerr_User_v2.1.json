@@ -1,0 +1,365 @@
+﻿{
+    "name":  "Authenticate Seerr User v2.1",
+    "description":  "Authenticates credentials via Seerr Jellyfin auth, Seerr local auth, or direct Jellyfin fallback without saving execution history.",
+    "nodes":  [
+                  {
+                      "id":  "5e27066a-a94f-43bc-8c99-a16d01867b74",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       0,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "inputSource":  "workflowInputs",
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "username",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "password",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "seerrUrl",
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "5ad170c6-a5c0-478a-bf8f-f1c3ec7eec75",
+                      "name":  "Auth Seerr via Jellyfin",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       224,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{ `${$(\u0027When Executed by Another Workflow\u0027).first().json.seerrUrl.replace(/\\/$/, \u0027\u0027)}/api/v1/auth/jellyfin` }}",
+                                         "authentication":  "none",
+                                         "sendBody":  true,
+                                         "contentType":  "json",
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={{ JSON.stringify({ username: $(\u0027When Executed by Another Workflow\u0027).first().json.username, password: $(\u0027When Executed by Another Workflow\u0027).first().json.password }) }}",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput"
+                  },
+                  {
+                      "id":  "cfed680d-3fdd-40c2-b857-2db13f78fb3c",
+                      "name":  "Jellyfin Auth Succeeded",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       448,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-jf-auth-ok",
+                                                                                   "leftValue":  "={{ (() =\u003e { const r = $(\u0027Auth Seerr via Jellyfin\u0027).first().json || {}; return !r.error \u0026\u0026 Number(r.statusCode) \u003e= 200 \u0026\u0026 Number(r.statusCode) \u003c 300 \u0026\u0026 Boolean(r.body?.id); })() }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "647761e7-2e99-496d-b8d9-22d28d4adcf3",
+                      "name":  "Return Jellyfin Auth",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       672,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e { const b = $(\u0027Auth Seerr via Jellyfin\u0027).first().json?.body || {}; const inpUser = String($(\u0027When Executed by Another Workflow\u0027).first().json.username || \u0027\u0027).trim(); return { ok: true, method: \u0027jellyfin\u0027, seerrUserId: String(b.id || \u0027\u0027), displayName: String(b.displayName || b.jellyfinUsername || b.username || b.email || inpUser), jellyfinUserId: String(b.jellyfinUserId || \u0027\u0027), jellyfinUserName: String(b.jellyfinUsername || b.username || inpUser), reason: \u0027\u0027 }; })() }}"
+                                     }
+                  },
+                  {
+                      "id":  "9aa8b55c-7569-4436-816c-a3537c708855",
+                      "name":  "Auth Seerr Local",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       672,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{ `${$(\u0027When Executed by Another Workflow\u0027).first().json.seerrUrl.replace(/\\/$/, \u0027\u0027)}/api/v1/auth/local` }}",
+                                         "authentication":  "none",
+                                         "sendBody":  true,
+                                         "contentType":  "json",
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={{ JSON.stringify({ email: $(\u0027When Executed by Another Workflow\u0027).first().json.username, password: $(\u0027When Executed by Another Workflow\u0027).first().json.password }) }}",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput"
+                  },
+                  {
+                      "id":  "519bb81e-a15f-4a48-af5f-467405b51020",
+                      "name":  "Return Local Auth Result",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       896,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e { const b = $(\u0027Auth Seerr Local\u0027).first().json?.body || {}; return { ok: true, method: \u0027local\u0027, seerrUserId: String(b.id || \u0027\u0027), displayName: String(b.displayName || b.username || b.email || \u0027\u0027), jellyfinUserId: String(b.jellyfinUserId || \u0027\u0027), jellyfinUserName: String(b.jellyfinUsername || b.username || \u0027\u0027), reason: \u0027\u0027 }; })() }}"
+                                     }
+                  },
+                  {
+                      "id":  "b5ce836f-1e1c-4275-a39e-928589bcd771",
+                      "name":  "Local Auth Succeeded",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       896,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-loc-auth-ok",
+                                                                                   "leftValue":  "={{ (() =\u003e { const r = $(\u0027Auth Seerr Local\u0027).first().json || {}; return !r.error \u0026\u0026 Number(r.statusCode) \u003e= 200 \u0026\u0026 Number(r.statusCode) \u003c 300 \u0026\u0026 Boolean(r.body?.id); })() }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "7f720706-5618-4244-922a-80a86e92e3c6",
+                      "name":  "Auth Direct Jellyfin",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1120,
+                                       288
+                                   ],
+                      "parameters":  {
+                                         "authentication":  "none",
+                                         "contentType":  "json",
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "X-Emby-Client",
+                                                                                         "value":  "JellyBot"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "X-Emby-Device-Name",
+                                                                                         "value":  "n8n"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "X-Emby-Device-Id",
+                                                                                         "value":  "jellybot-n8n"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "X-Emby-Client-Version",
+                                                                                         "value":  "1.0"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "jsonBody":  "={{ JSON.stringify({ Username: $(\u0027When Executed by Another Workflow\u0027).first().json.username, Pw: $(\u0027When Executed by Another Workflow\u0027).first().json.password }) }}",
+                                         "method":  "POST",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     },
+                                         "sendBody":  true,
+                                         "sendHeaders":  true,
+                                         "specifyBody":  "json",
+                                         "url":  "http://YOUR_JELLYFIN_HOST:8096/Users/AuthenticateByName"
+                                     },
+                      "onError":  "continueRegularOutput"
+                  },
+                  {
+                      "id":  "0bd2a967-1e9e-4f13-9f24-65cf5d81f16c",
+                      "name":  "Return Direct Jellyfin Result",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       1344,
+                                       288
+                                   ],
+                      "parameters":  {
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e { const jf = $(\u0027Auth Seerr via Jellyfin\u0027).first().json || {}; const loc = $(\u0027Auth Seerr Local\u0027).first().json || {}; const dir = $(\u0027Auth Direct Jellyfin\u0027).first().json || {}; const dirOk = !dir.error \u0026\u0026 Number(dir.statusCode) \u003e= 200 \u0026\u0026 Number(dir.statusCode) \u003c 300 \u0026\u0026 Boolean(dir.body?.User?.Id); if (dirOk) { const u = dir.body.User; return { ok: true, method: \u0027jellyfin_direct\u0027, seerrUserId: \u0027\u0027, displayName: String(u.Name || \u0027\u0027), jellyfinUserId: String(u.Id || \u0027\u0027), jellyfinUserName: String(u.Name || \u0027\u0027), reason: \u0027\u0027 }; } const codes = [Number(jf.statusCode) || 0, Number(loc.statusCode) || 0, Number(dir.statusCode) || 0]; const isInvalid = codes.some(c =\u003e [400, 401, 403].includes(c)); return { ok: false, method: \u0027\u0027, seerrUserId: \u0027\u0027, displayName: \u0027\u0027, jellyfinUserId: \u0027\u0027, jellyfinUserName: \u0027\u0027, reason: isInvalid ? \u0027invalid_credentials\u0027 : \u0027seerr_unavailable\u0027 }; })() }}",
+                                         "mode":  "raw"
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Auth Seerr via Jellyfin",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Auth Seerr via Jellyfin":  {
+                                                        "main":  [
+                                                                     [
+                                                                         {
+                                                                             "node":  "Jellyfin Auth Succeeded",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ]
+                                                                 ]
+                                                    },
+                        "Jellyfin Auth Succeeded":  {
+                                                        "main":  [
+                                                                     [
+                                                                         {
+                                                                             "node":  "Return Jellyfin Auth",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ],
+                                                                     [
+                                                                         {
+                                                                             "node":  "Auth Seerr Local",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ]
+                                                                 ]
+                                                    },
+                        "Auth Seerr Local":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Local Auth Succeeded",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Local Auth Succeeded":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Return Local Auth Result",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ],
+                                                                  [
+                                                                      {
+                                                                          "node":  "Auth Direct Jellyfin",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Auth Direct Jellyfin":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Return Direct Jellyfin Result",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "saveDataErrorExecution":  "none",
+                     "saveDataSuccessExecution":  "none"
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "8ac8ef2d-4d9f-42f6-9ee3-66cb4d172570",
+                           "name":  "Authenticate User (Seerr + Jellyfin)",
+                           "nodeNames":  [
+                                             "Auth Seerr via Jellyfin",
+                                             "Jellyfin Auth Succeeded",
+                                             "Return Jellyfin Auth",
+                                             "Auth Seerr Local",
+                                             "Local Auth Succeeded",
+                                             "Return Local Auth Result",
+                                             "Auth Direct Jellyfin",
+                                             "Return Direct Jellyfin Result"
+                                         ],
+                           "description":  "Authenticates credentials via Seerr Jellyfin auth, Seerr local auth, or direct Jellyfin fallback without logging secrets."
+                       }
+                   ]
+}

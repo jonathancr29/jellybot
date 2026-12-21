@@ -1,0 +1,251 @@
+﻿{
+    "name":  "Get Jellyfin User Progress v2.1",
+    "description":  "JellyBot 2.1 · Get Jellyfin User Progress v2.1 · JellyBot v2.1 modular n8n workflow.",
+    "nodes":  [
+                  {
+                      "id":  "3ac4ac7a-3c1b-497f-9025-79adab39daf6",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       0,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "inputSource":  "workflowInputs",
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "jellyfinUserId",
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "2352d9a7-8b6a-439f-8b6a-567c0d3822e0",
+                      "name":  "Has Jellyfin User ID",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       224,
+                                       96
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-has-jf-id",
+                                                                                   "leftValue":  "={{ String($(\u0027When Executed by Another Workflow\u0027).first().json.jellyfinUserId || \u0027\u0027).trim() }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "string",
+                                                                                                    "operation":  "notEmpty"
+                                                                                                }
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "193cbff6-b016-447a-8174-295fff74f5ba",
+                      "name":  "Fetch Resume Items",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       448,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "=http://YOUR_JELLYFIN_HOST:8096/UserItems/Resume?userId={{ encodeURIComponent(String($(\u0027When Executed by Another Workflow\u0027).first().json.jellyfinUserId || \u0027\u0027).trim()) }}\u0026Limit=6\u0026IncludeItemTypes=Movie,Episode\u0026Fields=UserData",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  4000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "executeOnce":  true,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "d371919f-64ee-44d2-bc59-ca0ad0d8b077",
+                      "name":  "Fetch Next Up Episodes",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       672,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "=http://YOUR_JELLYFIN_HOST:8096/Shows/NextUp?userId={{ encodeURIComponent(String($(\u0027When Executed by Another Workflow\u0027).first().json.jellyfinUserId || \u0027\u0027).trim()) }}\u0026Limit=6\u0026Fields=UserData",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  4000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "executeOnce":  true,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "80d3380e-71b0-4e3e-8ce5-ff726eb5410a",
+                      "name":  "Fetch User Series Progress",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       896,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "=http://YOUR_JELLYFIN_HOST:8096/Items?userId={{ encodeURIComponent(String($(\u0027When Executed by Another Workflow\u0027).first().json.jellyfinUserId || \u0027\u0027).trim()) }}\u0026Recursive=true\u0026IncludeItemTypes=Series\u0026IsPlayed=false\u0026SortBy=DatePlayed\u0026SortOrder=Descending\u0026Limit=25\u0026Fields=UserData",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  4000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "executeOnce":  true,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "5c479436-fc1a-494c-b847-6989b79cd2f8",
+                      "name":  "Return User Progress",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.5,
+                      "position":  [
+                                       1120,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  // Combina Resume, NextUp y UnplayedItemCount de Series en un contrato limpio para saludo e IA\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const pad = (n) =\u003e String(Number(n) || 0).padStart(2, \u00270\u0027);\n  const resumeResp = $(\u0027Fetch Resume Items\u0027).first().json || {};\n  const nextUpResp = $(\u0027Fetch Next Up Episodes\u0027).first().json || {};\n  const seriesResp = $(\u0027Fetch User Series Progress\u0027).first().json || {};\n\n  const ok = Array.isArray(resumeResp?.Items) || Array.isArray(nextUpResp?.Items) || Array.isArray(seriesResp?.Items);\n  const seriesMap = {};\n  for (const s of (Array.isArray(seriesResp?.Items) ? seriesResp.Items : [])) {\n    if (s?.Id) seriesMap[s.Id] = s;\n  }\n\n  const resumeItems = [];\n  const seenSeries = new Set();\n  for (const it of (Array.isArray(resumeResp?.Items) ? resumeResp.Items : []).slice(0, 4)) {\n    const ud = it.UserData || {};\n    const runtime = Number(it.RunTimeTicks) || 0;\n    const pos = Number(ud.PlaybackPositionTicks) || 0;\n    const pct = ud.PlayedPercentage ? Math.round(Number(ud.PlayedPercentage)) : (runtime \u003e 0 ? Math.round((pos / runtime) * 100) : 0);\n    const remMin = runtime \u003e pos ? Math.max(1, Math.round((runtime - pos) / 600000000)) : 0;\n    if (it.Type === \u0027Episode\u0027) {\n      if (it.SeriesId) seenSeries.add(it.SeriesId);\n      const sInfo = it.SeriesId ? seriesMap[it.SeriesId] : null;\n      const unplayed = Number(sInfo?.UserData?.UnplayedItemCount) || 0;\n      resumeItems.push({\n        type: \u0027Episode\u0027,\n        seriesId: it.SeriesId || \u0027\u0027,\n        seriesName: it.SeriesName || it.Name || \u0027\u0027,\n        season: Number(it.ParentIndexNumber) || 0,\n        episode: Number(it.IndexNumber) || 0,\n        episodeName: it.Name || \u0027\u0027,\n        percent: pct,\n        remainingMinutes: remMin,\n        unplayedCount: unplayed,\n      });\n    } else {\n      resumeItems.push({\n        type: \u0027Movie\u0027,\n        title: it.Name || \u0027\u0027,\n        year: it.ProductionYear || null,\n        percent: pct,\n        remainingMinutes: remMin,\n      });\n    }\n  }\n\n  const nextUpItems = [];\n  for (const ep of (Array.isArray(nextUpResp?.Items) ? nextUpResp.Items : [])) {\n    if (!ep?.SeriesName || (ep.SeriesId \u0026\u0026 seenSeries.has(ep.SeriesId))) continue;\n    const sInfo = ep.SeriesId ? seriesMap[ep.SeriesId] : null;\n    const unplayed = Number(sInfo?.UserData?.UnplayedItemCount) || 0;\n    nextUpItems.push({\n      seriesId: ep.SeriesId || \u0027\u0027,\n      seriesName: ep.SeriesName,\n      season: Number(ep.ParentIndexNumber) || 0,\n      episode: Number(ep.IndexNumber) || 0,\n      episodeName: ep.Name || \u0027\u0027,\n      unplayedCount: unplayed,\n    });\n    if (nextUpItems.length \u003e= 4) break;\n  }\n\n  // Prioridad de saludo: 1) series a 1 capítulo de terminar, 2) pelis/eps a medias, 3) resto de Next Up\n  const lines = [];\n  const summaryParts = [];\n  const usedNextUp = new Set();\n\n  for (let i = 0; i \u003c nextUpItems.length; i++) {\n    const it = nextUpItems[i];\n    if (it.unplayedCount === 1) {\n      const code = it.season \u0026\u0026 it.episode ? `T${it.season}E${pad(it.episode)}` : \u0027\u0027;\n      lines.push(`• 🔥 ¡Falta solo \u003cb\u003e1 capítulo\u003c/b\u003e disponible para terminar \u003cb\u003e${esc(it.seriesName)}\u003c/b\u003e${code ? ` (${code})` : \u0027\u0027}!`);\n      summaryParts.push(`${it.seriesName} (falta 1 cap${code ? \u0027, \u0027 + code : \u0027\u0027})`);\n      usedNextUp.add(i);\n    }\n  }\n\n  for (const it of resumeItems.slice(0, 2)) {\n    if (it.type === \u0027Movie\u0027) {\n      const remTxt = it.remainingMinutes ? `faltan ~${it.remainingMinutes} min` : (it.percent ? `va al ${it.percent}%` : \u0027a medias\u0027);\n      lines.push(`• 🍿 Película a medias: \u003cb\u003e${esc(it.title)}\u003c/b\u003e (${remTxt}).`);\n      summaryParts.push(`${it.title} (${it.percent || 50}%)`);\n    } else {\n      const code = it.season \u0026\u0026 it.episode ? `T${it.season}E${pad(it.episode)}` : \u0027\u0027;\n      const remTxt = it.remainingMinutes ? `faltan ~${it.remainingMinutes} min` : (it.percent ? `va al ${it.percent}%` : \u0027a medias\u0027);\n      const tail = it.unplayedCount === 1 ? \u0027 — ¡último capítulo disponible!\u0027 : \u0027\u0027;\n      lines.push(`• ▶️ A medias en \u003cb\u003e${esc(it.seriesName)}\u003c/b\u003e${code ? ` ${code}` : \u0027\u0027} (${remTxt})${tail}`);\n      summaryParts.push(`${it.seriesName}${code ? \u0027 \u0027 + code : \u0027\u0027} (${remTxt})`);\n    }\n  }\n\n  for (let i = 0; i \u003c nextUpItems.length; i++) {\n    if (usedNextUp.has(i)) continue;\n    const it = nextUpItems[i];\n    const code = it.season \u0026\u0026 it.episode ? `T${it.season}E${pad(it.episode)}` : \u0027\u0027;\n    if (it.unplayedCount \u003e 1 \u0026\u0026 it.unplayedCount \u003c= 3) {\n      lines.push(`• 📺 Casi terminas \u003cb\u003e${esc(it.seriesName)}\u003c/b\u003e (faltan ${it.unplayedCount} capítulos, sigue ${code || \u0027el siguiente\u0027}).`);\n      summaryParts.push(`${it.seriesName} (faltan ${it.unplayedCount} caps${code ? \u0027, \u0027 + code : \u0027\u0027})`);\n    } else {\n      lines.push(`• 📺 Sigue \u003cb\u003e${esc(it.seriesName)}\u003c/b\u003e${code ? ` (${code})` : \u0027\u0027}${it.unplayedCount \u003e 3 ? ` — ${it.unplayedCount} capítulos disponibles` : \u0027\u0027}.`);\n      summaryParts.push(`${it.seriesName}${code ? \u0027 (\u0027 + code + \u0027)\u0027 : \u0027\u0027}`);\n    }\n  }\n\n  const greetingBlock = lines.length \u003e 0\n    ? `\\n\\n▶️ \u003cb\u003ePara retomar hoy:\u003c/b\u003e\\n${lines.slice(0, 3).join(\u0027\\n\u0027)}`\n    : \u0027\u0027;\n\n  return {\n    ok,\n    linked: true,\n    resumeItems,\n    nextUpItems,\n    greetingBlock,\n    progressSummary: summaryParts.slice(0, 4).join(\u0027; \u0027).slice(0, 200),\n  };\n})() }}"
+                                     },
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "30cce3e4-2564-498f-bd99-0d0df4c8c499",
+                      "name":  "Return Unlinked State",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.5,
+                      "position":  [
+                                       448,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ { ok: false, linked: false, resumeItems: [], nextUpItems: [], greetingBlock: \u0027\u0027, progressSummary: \u0027\u0027 } }}"
+                                     },
+                      "executeOnce":  true
+                  }
+              ],
+    "connections":  {
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Has Jellyfin User ID",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Has Jellyfin User ID":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Fetch Resume Items",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ],
+                                                                  [
+                                                                      {
+                                                                          "node":  "Return Unlinked State",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Fetch Resume Items":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "Fetch Next Up Episodes",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "Fetch Next Up Episodes":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Fetch User Series Progress",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Fetch User Series Progress":  {
+                                                           "main":  [
+                                                                        [
+                                                                            {
+                                                                                "node":  "Return User Progress",
+                                                                                "type":  "main",
+                                                                                "index":  0
+                                                                            }
+                                                                        ]
+                                                                    ]
+                                                       }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "timezone":  "America/Mexico_City"
+                 }
+}

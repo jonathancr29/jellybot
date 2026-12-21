@@ -1,0 +1,69 @@
+﻿{
+    "name":  "Notify Workflow Error v2.1",
+    "description":  "Centralized JellyBot 2.1 error handler that sends structured Telegram alerts to the admin with workflow, failed node, error message, and direct n8n links.",
+    "nodes":  [
+                  {
+                      "id":  "509c991d-14e1-48b4-bdba-9e9eac9981ce",
+                      "name":  "On Workflow Error",
+                      "type":  "n8n-nodes-base.errorTrigger",
+                      "typeVersion":  1,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "parameters":  {
+
+                                     }
+                  },
+                  {
+                      "id":  "123e4a7b-4d7b-4177-a764-82d3ef4874b6",
+                      "name":  "Alert Admin on Telegram",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       224,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "YOUR_ADMIN_TELEGRAM_CHAT_ID",
+                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const wf = $json.workflow || {};\n  const ex = $json.execution || {};\n  const err = ex.error || {};\n  const wfName = esc(wf.name || \u0027Desconocido\u0027);\n  const wfId = esc(wf.id || \u0027?\u0027);\n  const lastNode = esc(ex.lastNodeExecuted || \u0027Desconocido\u0027);\n  const rawMsg = String(err.message || err.description || \u0027Error sin detalle\u0027).trim();\n  const shortMsg = esc(rawMsg.length \u003e 600 ? rawMsg.slice(0, 600) + \u0027…\u0027 : rawMsg);\n  const execUrl = String(ex.url || \u0027\u0027).trim();\n  const wfUrl = execUrl \u0026\u0026 execUrl.includes(\u0027/executions/\u0027) ? execUrl.split(\u0027/executions/\u0027)[0] : (wf.id ? \u0027https://n8n.example.com/workflow/\u0027 + wf.id : \u0027\u0027);\n  const ts = err.timestamp ? DateTime.fromMillis(Number(err.timestamp)).setZone(\u0027America/Mexico_City\u0027).toFormat(\u0027yyyy-MM-dd HH:mm:ss\u0027) : DateTime.now().setZone(\u0027America/Mexico_City\u0027).toFormat(\u0027yyyy-MM-dd HH:mm:ss\u0027);\n  const lines = [\n    \u0027🚨 \u003cb\u003eError en flujo JellyBot 2.1\u003c/b\u003e\u0027,\n    \u0027\u0027,\n    \u0027• \u003cb\u003eWorkflow:\u003c/b\u003e \u0027 + wfName + \u0027 (\u003ccode\u003e\u0027 + wfId + \u0027\u003c/code\u003e)\u0027,\n    \u0027• \u003cb\u003eNodo:\u003c/b\u003e \u003ccode\u003e\u0027 + lastNode + \u0027\u003c/code\u003e\u0027,\n    \u0027• \u003cb\u003eHora (MX):\u003c/b\u003e \u0027 + esc(ts),\n    \u0027• \u003cb\u003eError:\u003c/b\u003e \u003ccode\u003e\u0027 + shortMsg + \u0027\u003c/code\u003e\u0027,\n  ];\n  if (execUrl) lines.push(\u0027\u0027, \u0027🔎 \u003ca href=\"\u0027 + esc(execUrl) + \u0027\"\u003eVer ejecución fallida\u003c/a\u003e\u0027);\n  if (wfUrl) lines.push(\u0027🛠️ \u003ca href=\"\u0027 + esc(wfUrl) + \u0027\"\u003eAbrir workflow en n8n\u003c/a\u003e\u0027);\n  return lines.join(\u0027\\n\u0027);\n})() }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "disable_web_page_preview":  true,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  }
+              ],
+    "connections":  {
+                        "On Workflow Error":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Alert Admin on Telegram",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "timezone":  "America/Mexico_City",
+                     "saveDataErrorExecution":  "all",
+                     "saveDataSuccessExecution":  "all"
+                 }
+}

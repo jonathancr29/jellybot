@@ -1,0 +1,786 @@
+﻿{
+    "name":  "Sync Requests With Jellyfin And Arr v2.1",
+    "description":  "JellyBot 2.1 · Sync Requests With Jellyfin And Arr v2.1 · JellyBot v2.1 modular n8n workflow.",
+    "nodes":  [
+                  {
+                      "id":  "7e3ba046-0dba-4669-86b7-db77a890fd96",
+                      "name":  "Hourly Sync Trigger",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.4,
+                      "position":  [
+                                       -970,
+                                       48
+                                   ],
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "hours",
+                                                                           "hoursInterval":  1,
+                                                                           "triggerAtMinute":  15
+                                                                       }
+                                                                   ]
+                                                  }
+                                     }
+                  },
+                  {
+                      "id":  "b6e621f7-ab1b-4b6e-99cc-ad21e0c3eed2",
+                      "name":  "Load All Requests",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       272,
+                                       272
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "returnAll":  true
+                                     },
+                      "alwaysOutputData":  true,
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "d3e163ea-5841-41c9-b717-e25158172a93",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       -970,
+                                       300
+                                   ],
+                      "parameters":  {
+                                         "inputSource":  "workflowInputs",
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "dryRun",
+                                                                                   "type":  "boolean"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "82377c26-3105-4a5e-8a00-2fb711353a7f",
+                      "name":  "Filter Active Requests",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       496,
+                                       272
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "language":  "javaScript",
+                                         "jsCode":  "let dryRun = false;\ntry {\n  if ($(\u0027When Executed by Another Workflow\u0027).isExecuted) {\n    dryRun = Boolean($(\u0027When Executed by Another Workflow\u0027).first()?.json?.dryRun);\n  }\n} catch (e) {}\n\nconst rows = $(\u0027Load All Requests\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst activeStatuses = [\u0027available\u0027, \u0027tracking\u0027, \u0027approved\u0027];\nconst activeRows = rows.filter((r) =\u003e\n  activeStatuses.includes(String(r.status || \u0027\u0027).toLowerCase()) \u0026\u0026 !Boolean(r.recycledByUser)\n);\n\nreturn [{\n  json: {\n    hasActive: activeRows.length \u003e 0,\n    dryRun,\n    checkedCount: activeRows.length,\n    activeRows,\n  },\n}];"
+                                     }
+                  },
+                  {
+                      "id":  "b4907e05-6c71-4fde-a0c8-e1903eec01d9",
+                      "name":  "Has Active Requests?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       752,
+                                       144
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-has-active",
+                                                                                   "leftValue":  "={{ Boolean($json.hasActive) }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "4345e063-7ed3-4d7b-8a73-2b28011c3e9b",
+                      "name":  "Fetch Jellyfin Catalog",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       1024,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_JELLYFIN_HOST:8096/Items?IncludeItemTypes=Movie,Series\u0026Recursive=true\u0026Fields=ProviderIds\u0026Limit=500\u0026EnableTotalRecordCount=true\u0026SortBy=SortName\u0026SortOrder=Ascending",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  15000,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "pagination":  {
+                                                                            "pagination":  {
+                                                                                               "paginationMode":  "updateAParameterInEachRequest",
+                                                                                               "parameters":  {
+                                                                                                                  "parameters":  [
+                                                                                                                                     {
+                                                                                                                                         "type":  "qs",
+                                                                                                                                         "name":  "StartIndex",
+                                                                                                                                         "value":  "={{ $pageCount * 500 }}"
+                                                                                                                                     }
+                                                                                                                                 ]
+                                                                                                              },
+                                                                                               "paginationCompleteWhen":  "other",
+                                                                                               "completeExpression":  "={{ $response.statusCode !== 200 || !Array.isArray($response.body?.Items) || $response.body.Items.length \u003c 500 || ($pageCount + 1) * 500 \u003e= Number($response.body.TotalRecordCount || 0) }}",
+                                                                                               "limitPagesFetched":  true,
+                                                                                               "maxRequests":  200,
+                                                                                               "requestInterval":  100
+                                                                                           }
+                                                                        }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "ae5ae76f-58e9-437b-a207-767dcc719912",
+                      "name":  "Fetch Radarr Movies",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       1248,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_RADARR_HOST:7878/api/v3/movie",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  4000,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_RADARR_CREDENTIAL_ID",
+                                                                 "name":  "Radarr API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "8750ab15-93ee-4bf4-9eb8-f78e0ccf08c0",
+                      "name":  "Fetch Sonarr Series",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       1472,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_SONARR_HOST:8989/api/v3/series",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  4000,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_SONARR_CREDENTIAL_ID",
+                                                                 "name":  "Sonarr API Key"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "98f1c52c-09e1-40af-ad35-75fc0ed3918a",
+                      "name":  "Reconcile Stale Requests",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1696,
+                                       192
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "language":  "javaScript",
+                                         "jsCode":  "function catalog(pages){\nconst total=pages[0]?.body?.TotalRecordCount;\nconst items=[],seen=new Set();\nif(!Number.isSafeInteger(total)||total\u003c1)return null;\nfor(const page of pages){\nconst b=page.body;\nif(page.error||page.statusCode!==200||b?.TotalRecordCount!==total||!Array.isArray(b.Items)||!b.Items.length|| (b.StartIndex!=null\u0026\u0026b.StartIndex!==items.length))return null;\nfor(const it of b.Items){\nif(!it?.Id||seen.has(it.Id)||![\u0027Movie\u0027,\u0027Series\u0027].includes(it.Type)||!it.Name)return null;\nseen.add(it.Id);items.push(it);\n}}\nreturn items.length===total?items:null;\n}\n// Reconcilia jellybot_requests contra Jellyfin, Radarr y Sonarr de forma conservadora (solo marca removed si el servicio respondió 200 OK)\nconst norm = (s) =\u003e String(s || \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027).replace(/[^a-z0-9]+/g, \u0027 \u0027).trim();\n\nconst state = $(\u0027Filter Active Requests\u0027).first().json;\nconst activeRows = Array.isArray(state.activeRows) ? state.activeRows : [];\nconst dryRun = Boolean(state.dryRun);\n\nconst jfResp = $(\u0027Fetch Jellyfin Catalog\u0027).first()?.json || {};\nconst radResp = $(\u0027Fetch Radarr Movies\u0027).first()?.json || {};\nconst sonResp = $(\u0027Fetch Sonarr Series\u0027).first()?.json || {};\n\nconst jfItems = catalog($(\u0027Fetch Jellyfin Catalog\u0027).all().map(i=\u003ei.json));\nconst jfOk = Array.isArray(jfItems) \u0026\u0026 jfItems.length \u003e 0;\n\nconst radMovies = (!radResp.error \u0026\u0026 Number(radResp.statusCode || 0) === 200 \u0026\u0026 Array.isArray(radResp.body))\n  ? radResp.body\n  : null;\nconst radarrOk = Array.isArray(radMovies);\n\nconst sonSeries = (!sonResp.error \u0026\u0026 Number(sonResp.statusCode || 0) === 200 \u0026\u0026 Array.isArray(sonResp.body))\n  ? sonResp.body\n  : null;\nconst sonarrOk = Array.isArray(sonSeries);\n\nconst jfMovieTmdb = new Set();\nconst jfMovieTitleYear = new Set();\nconst jfSeriesTmdb = new Set();\nconst jfSeriesTitle = new Set();\n\nif (jfOk) {\n  for (const it of jfItems) {\n    const tmdb = String(it?.ProviderIds?.Tmdb || it?.ProviderIds?.tmdb || \u0027\u0027).trim();\n    const tNorm = norm(it?.Name);\n    const yr = String(it?.ProductionYear || \u0027\u0027).trim();\n    if (it.Type === \u0027Movie\u0027) {\n      if (tmdb) jfMovieTmdb.add(tmdb);\n      if (tNorm) jfMovieTitleYear.add(tNorm + \u0027|\u0027 + yr);\n    } else if (it.Type === \u0027Series\u0027) {\n      if (tmdb) jfSeriesTmdb.add(tmdb);\n      if (tNorm) jfSeriesTitle.add(tNorm);\n    }\n  }\n}\n\nconst radarrTmdb = new Map();\nif (radarrOk) {\n  for (const m of radMovies) {\n    if (m \u0026\u0026 m.tmdbId) radarrTmdb.set(String(m.tmdbId), m);\n  }\n}\n\nconst sonarrByTmdb = new Map();\nconst sonarrByTitle = new Map();\nif (sonarrOk) {\n  for (const s of sonSeries) {\n    if (!s) continue;\n    if (s.tmdbId) sonarrByTmdb.set(String(s.tmdbId), s);\n    const tn = norm(s.title);\n    if (tn) sonarrByTitle.set(tn, s);\n  }\n}\n\nconst stale = [];\n\nfor (const r of activeRows) {\n  if(!jfOk || !radarrOk || !sonarrOk || r.keepForever || ![\u0027tv\u0027,\u0027movie\u0027].includes(r.mediaType) || !Number.isSafeInteger(Number(r.tmdbId)) || Number(r.tmdbId)\u003c=0) continue;\n  const st = String(r.status || \u0027\u0027).toLowerCase();\n  const isTv = r.mediaType === \u0027tv\u0027;\n  const tmdb = String(r.tmdbId || \u0027\u0027).trim();\n  const titleNorm = norm(r.title);\n  const yr = String(r.year || \u0027\u0027).trim();\n\n  if (!isTv) {\n    const inJf = jfOk \u0026\u0026 ((tmdb \u0026\u0026 jfMovieTmdb.has(tmdb)) || (titleNorm \u0026\u0026 jfMovieTitleYear.has(titleNorm + \u0027|\u0027 + yr)));\n    const inRadarr = radarrOk \u0026\u0026 tmdb \u0026\u0026 radarrTmdb.has(tmdb);\n\n    if (st === \u0027available\u0027) {\n      if (jfOk \u0026\u0026 !inJf \u0026\u0026 !inRadarr) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Película\u0027),\n          mediaType: \u0027movie\u0027,\n          season: \u0027\u0027,\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: inRadarr ? \u0027ya no está en Jellyfin\u0027 : \u0027borrada de Jellyfin y Radarr\u0027,\n        });\n      }\n    } else if (st === \u0027approved\u0027) {\n      if (radarrOk \u0026\u0026 jfOk \u0026\u0026 !inRadarr \u0026\u0026 !inJf) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Película\u0027),\n          mediaType: \u0027movie\u0027,\n          season: \u0027\u0027,\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027cancelada/borrada en Radarr\u0027,\n        });\n      }\n    }\n  } else {\n    const inJf = jfOk \u0026\u0026 ((tmdb \u0026\u0026 jfSeriesTmdb.has(tmdb)) || (titleNorm \u0026\u0026 jfSeriesTitle.has(titleNorm)));\n    const sObj = sonarrOk ? ((tmdb \u0026\u0026 sonarrByTmdb.get(tmdb)) || (titleNorm \u0026\u0026 sonarrByTitle.get(titleNorm)) || null) : null;\n    const seasonNum = Number(r.season || 0);\n    const sSeason = sObj \u0026\u0026 seasonNum \u003e 0 \u0026\u0026 Array.isArray(sObj.seasons)\n      ? sObj.seasons.find((sn) =\u003e Number(sn.seasonNumber) === seasonNum)\n      : null;\n    const seasonFiles = Number(sSeason?.statistics?.episodeFileCount ?? NaN);\n    const seasonMonitored = sSeason ? Boolean(sSeason.monitored) : Boolean(sObj?.monitored);\n\n    if (st === \u0027available\u0027 || st === \u0027tracking\u0027) {\n      if (jfOk \u0026\u0026 !inJf \u0026\u0026 !sObj) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Serie\u0027),\n          mediaType: \u0027tv\u0027,\n          season: String(r.season || \u0027\u0027),\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027ya no está en Jellyfin\u0027,\n        });\n      } else if (sonarrOk \u0026\u0026 sObj \u0026\u0026 sSeason \u0026\u0026 sSeason.monitored === false \u0026\u0026 seasonFiles === 0 \u0026\u0026 !seasonMonitored) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Serie\u0027),\n          mediaType: \u0027tv\u0027,\n          season: String(r.season || \u0027\u0027),\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027temporada borrada en Sonarr\u0027,\n        });\n      }\n    } else if (st === \u0027approved\u0027) {\n      const missingInSonarr = !sObj || (sSeason \u0026\u0026 !seasonMonitored \u0026\u0026 seasonFiles === 0);\n      if (sonarrOk \u0026\u0026 jfOk \u0026\u0026 missingInSonarr \u0026\u0026 !inJf) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Serie\u0027),\n          mediaType: \u0027tv\u0027,\n          season: String(r.season || \u0027\u0027),\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027cancelada/borrada en Sonarr\u0027,\n        });\n      }\n    }\n  }\n}\n\nconst records=new Map(activeRows.map(r=\u003e[String(r.id),r])); for(const item of stale) item.snapshot=records.get(item.rowId).updatedAt;\nconst meta = {\n  checkedCount: activeRows.length,\n  dryRun,\n  jfOk,\n  radarrOk,\n  sonarrOk,\n  jfCount: jfOk ? jfItems.length : 0,\n  radarrCount: radarrOk ? radMovies.length : 0,\n  sonarrCount: sonarrOk ? sonSeries.length : 0,\n  staleCount: stale.length,\n  staleItems: stale,\n};\n\nif (dryRun || stale.length === 0) {\n  return [{ json: { hasUpdates: false, ...meta } }];\n}\n\nreturn stale.map((item) =\u003e ({\n  json: {\n    hasUpdates: true,\n    ...item,\n    ...meta,\n    staleItems: undefined,\n  },\n}));"
+                                     }
+                  },
+                  {
+                      "id":  "95fc5be5-d330-416c-a72b-db6852df74d7",
+                      "name":  "Has Stale Rows To Mark?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       1950,
+                                       190
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-has-updates",
+                                                                                   "leftValue":  "={{ Boolean($json.hasUpdates) }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "901e8f9f-98da-4a39-9d8e-552e83c6a1b7",
+                      "name":  "Mark Request Removed",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       2180,
+                                       50
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS",
+                                                             "cachedResultName":  "jellybot_requests"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "id",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $json.rowId }}"
+                                                                            },
+                                                                            {
+                                                                                "keyName":  "status",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $json.prevStatus }}"
+                                                                            },
+                                                                            {
+                                                                                "keyName":  "updatedAt",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $json.snapshot }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "status",
+                                                                            "displayName":  "status",
+                                                                            "required":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string"
+                                                                        }
+                                                                    ],
+                                                         "value":  {
+                                                                       "status":  "removed"
+                                                                   }
+                                                     }
+                                     },
+                      "alwaysOutputData":  true
+                  },
+                  {
+                      "id":  "9ba9dda5-b153-41f7-ae17-b598a3bea3e8",
+                      "name":  "Format Sync Summary",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       2410,
+                                       210
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "language":  "javaScript",
+                                         "jsCode":  "const filterState = $(\u0027Filter Active Requests\u0027).first()?.json || {};\nif (!filterState.hasActive) {\n  return [{\n    json: {\n      ok: true,\n      dryRun: Boolean(filterState.dryRun),\n      checkedCount: 0,\n      removedCount: 0,\n      removedItems: [],\n      stillActiveCount: 0,\n      sources: { jfOk: true, radarrOk: true, sonarrOk: true },\n    },\n  }];\n}\n\nconst recFirst = $(\u0027Reconcile Stale Requests\u0027).first()?.json || {};\nconst staleItems = recFirst.hasUpdates ? $(\u0027Reconcile Stale Requests\u0027).all().map(({json:r})=\u003e({rowId:r.rowId,title:r.title,userName:r.userName,season:r.season,mediaType:r.mediaType,reason:r.reason})) : (recFirst.staleItems||[]);\nconst ids=new Set($(\u0027Mark Request Removed\u0027).isExecuted ? $(\u0027Mark Request Removed\u0027).all().filter(i=\u003ei.json.status===\u0027removed\u0027).map(i=\u003eString(i.json.id)):[]); const actuallyUpdated=ids.size;\n\nreturn [{\n  json: {\n    ok: Boolean(recFirst.jfOk \u0026\u0026 recFirst.radarrOk \u0026\u0026 recFirst.sonarrOk),\n    dryRun: Boolean(recFirst.dryRun),\n    checkedCount: Number(recFirst.checkedCount || 0),\n    staleCount: staleItems.length,\n    removedCount: recFirst.dryRun ? 0 : actuallyUpdated,\n    removedItems: recFirst.dryRun ? staleItems : staleItems.filter(x=\u003eids.has(x.rowId)),\n    stillActiveCount: Math.max(0, Number(recFirst.checkedCount || 0) - (recFirst.dryRun ? 0 : actuallyUpdated)),\n    sources: {\n      jfOk: Boolean(recFirst.jfOk),\n      radarrOk: Boolean(recFirst.radarrOk),\n      sonarrOk: Boolean(recFirst.sonarrOk),\n      jfCount: Number(recFirst.jfCount || 0),\n      radarrCount: Number(recFirst.radarrCount || 0),\n      sonarrCount: Number(recFirst.sonarrCount || 0),\n    },\n  },\n}];"
+                                     }
+                  },
+                  {
+                      "id":  "8e4b3fad-46ee-49aa-bd42-2008b4de5bed",
+                      "name":  "Claim maintenance",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       -730,
+                                       160
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_OPERATIONS",
+                                                             "cachedResultName":  "jellybot_operations"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "scope",
+                                                                                "keyValue":  "maintenance",
+                                                                                "condition":  "eq"
+                                                                            },
+                                                                            {
+                                                                                "keyName":  "state",
+                                                                                "keyValue":  "idle",
+                                                                                "condition":  "eq"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "value":  {
+                                                                       "state":  "running",
+                                                                       "owner":  "={{ String($execution.id) }}",
+                                                                       "detail":  "sync"
+                                                                   }
+                                                     }
+                                     },
+                      "alwaysOutputData":  true
+                  },
+                  {
+                      "id":  "cf65f302-e5ab-4f66-afa7-bf925c8abbfe",
+                      "name":  "Read maintenance owner",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       -510,
+                                       160
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_OPERATIONS",
+                                                             "cachedResultName":  "jellybot_operations"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "scope",
+                                                                                "keyValue":  "maintenance",
+                                                                                "condition":  "eq"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "returnAll":  true
+                                     },
+                      "alwaysOutputData":  true
+                  },
+                  {
+                      "id":  "e50b583c-1b07-4aaf-a312-5abebc6cba78",
+                      "name":  "Own maintenance lock?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       -290,
+                                       160
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ $json.state === \u0027running\u0027 \u0026\u0026 $json.owner === String($execution.id) }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "d41155cd-ce9c-4462-a40e-506948881873",
+                      "name":  "Maintenance busy",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       -70,
+                                       380
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "return [{json:{ok:false,reason:\u0027busy\u0027,filesDeleted:false}}]"
+                                     }
+                  },
+                  {
+                      "id":  "2946289c-aefb-4125-8f7c-9dcc5b876326",
+                      "name":  "Release maintenance",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       2650,
+                                       210
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_OPERATIONS",
+                                                             "cachedResultName":  "jellybot_operations"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "scope",
+                                                                                "keyValue":  "maintenance",
+                                                                                "condition":  "eq"
+                                                                            },
+                                                                            {
+                                                                                "keyName":  "owner",
+                                                                                "keyValue":  "={{ String($execution.id) }}",
+                                                                                "condition":  "eq"
+                                                                            },
+                                                                            {
+                                                                                "keyName":  "state",
+                                                                                "keyValue":  "running",
+                                                                                "condition":  "eq"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "value":  {
+                                                                       "state":  "idle",
+                                                                       "owner":  "",
+                                                                       "detail":  ""
+                                                                   }
+                                                     }
+                                     },
+                      "alwaysOutputData":  true
+                  },
+                  {
+                      "id":  "67eb9e3d-315a-46ad-b661-f73147f06748",
+                      "name":  "Return maintenance result",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       2890,
+                                       210
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "return [{json:$(\u0027Format Sync Summary\u0027).first().json}]"
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "Hourly Sync Trigger":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Claim maintenance",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Load All Requests":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Filter Active Requests",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Claim maintenance",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Filter Active Requests":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Has Active Requests?",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Has Active Requests?":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Fetch Jellyfin Catalog",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ],
+                                                                  [
+                                                                      {
+                                                                          "node":  "Format Sync Summary",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Fetch Jellyfin Catalog":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Fetch Radarr Movies",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Fetch Radarr Movies":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Fetch Sonarr Series",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Fetch Sonarr Series":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Reconcile Stale Requests",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Reconcile Stale Requests":  {
+                                                         "main":  [
+                                                                      [
+                                                                          {
+                                                                              "node":  "Has Stale Rows To Mark?",
+                                                                              "type":  "main",
+                                                                              "index":  0
+                                                                          }
+                                                                      ]
+                                                                  ]
+                                                     },
+                        "Has Stale Rows To Mark?":  {
+                                                        "main":  [
+                                                                     [
+                                                                         {
+                                                                             "node":  "Mark Request Removed",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ],
+                                                                     [
+                                                                         {
+                                                                             "node":  "Format Sync Summary",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ]
+                                                                 ]
+                                                    },
+                        "Mark Request Removed":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Format Sync Summary",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Claim maintenance":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Read maintenance owner",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Read maintenance owner":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Own maintenance lock?",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Own maintenance lock?":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Load All Requests",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ],
+                                                                   [
+                                                                       {
+                                                                           "node":  "Maintenance busy",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  },
+                        "Format Sync Summary":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Release maintenance",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Release maintenance":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Return maintenance result",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "timezone":  "America/Mexico_City",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "saveDataErrorExecution":  "all",
+                     "saveDataSuccessExecution":  "none"
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "0b129c22-d2d8-4adc-ba82-36b59c6d0961",
+                           "name":  "Load active requests",
+                           "nodeNames":  [
+                                             "Load All Requests",
+                                             "Filter Active Requests",
+                                             "Has Active Requests?"
+                                         ],
+                           "description":  "Reads jellybot_requests, filters active available/tracking/approved rows, and short-circuits when empty"
+                       },
+                       {
+                           "id":  "2a6ad5ff-62d7-4e73-9f0a-1c211ad6092e",
+                           "name":  "Query Jellyfin, Radarr, and Sonarr",
+                           "nodeNames":  [
+                                             "Fetch Jellyfin Catalog",
+                                             "Fetch Radarr Movies",
+                                             "Fetch Sonarr Series",
+                                             "Reconcile Stale Requests"
+                                         ],
+                           "description":  "Cross-checks active requests against live Jellyfin catalog, Radarr movies, and Sonarr series"
+                       }
+                   ]
+}

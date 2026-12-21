@@ -1,0 +1,287 @@
+﻿{
+    "name":  "Send Daily Cinema Trivia If Due v2.1",
+    "description":  "Sends the cached daily cinema trivia fact to a Telegram user if due and marks lastTriviaDate only after confirmed delivery.",
+    "nodes":  [
+                  {
+                      "id":  "984187c3-bcd5-41ff-b445-838596e9706d",
+                      "name":  "When Executed by Another Workflow",
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "inputSource":  "workflowInputs",
+                                         "workflowInputs":  {
+                                                                "values":  [
+                                                                               {
+                                                                                   "name":  "chatId",
+                                                                                   "type":  "string"
+                                                                               },
+                                                                               {
+                                                                                   "name":  "dateIso",
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ]
+                                                            }
+                                     }
+                  },
+                  {
+                      "id":  "7fcb0248-b629-4143-b2dd-e571f18ff744",
+                      "name":  "Load Daily Trivia",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       224,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_DAILY_TRIVIA",
+                                                             "cachedResultName":  "jellybot_daily_trivia"
+                                                         },
+                                         "returnAll":  true
+                                     },
+                      "alwaysOutputData":  true
+                  },
+                  {
+                      "id":  "5d6a9821-f0cc-4800-bdbd-fd6869e4c9ce",
+                      "name":  "Select Trivia For Date",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       448,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  const inp = $(\u0027When Executed by Another Workflow\u0027).first().json || {};\n  const chatId = String(inp.chatId || \u0027\u0027).trim();\n  const dateIso = String(inp.dateIso || \u0027\u0027).trim();\n  const rows = $(\u0027Load Daily Trivia\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 String(r.factText || \u0027\u0027).trim().length \u003e 0);\n  const exact = rows.find((r) =\u003e String(r.date || \u0027\u0027).trim() === dateIso) || null;\n  const latest = rows.length \u003e 0 ? [...rows].sort((a, b) =\u003e String(b.date || \u0027\u0027).localeCompare(String(a.date || \u0027\u0027)))[0] : null;\n  const chosen = exact || latest;\n  const factText = chosen ? String(chosen.factText || \u0027\u0027).trim() : \u0027\u0027;\n  return { chatId, dateIso, hasTrivia: Boolean(chatId \u0026\u0026 dateIso \u0026\u0026 factText), factText };\n})() }}"
+                                     },
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "a11cc7f4-ebbd-4cf2-b7c6-3624f01da524",
+                      "name":  "Has Trivia Text?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       672,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ Boolean($(\u0027Select Trivia For Date\u0027).first().json?.hasTrivia) }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "fbf4fab8-d25a-41ac-913f-f6756cb082a0",
+                      "name":  "Send Daily Trivia",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       896,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\u0027Select Trivia For Date\u0027).first().json.chatId }}",
+                                         "text":  "={{ $(\u0027Select Trivia For Date\u0027).first().json.factText }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "disable_web_page_preview":  true,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000,
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "a3d475a8-3ef1-4661-8422-b3137077a6d9",
+                      "name":  "Trivia Sent Successfully?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1120,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "leftValue":  "={{ !Boolean($(\u0027Send Daily Trivia\u0027).first().json?.error) }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "cc688cd6-16d9-478c-b32f-7c57e6a05fb1",
+                      "name":  "Mark Trivia Sent Today",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       1344,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_USERS",
+                                                             "cachedResultName":  "jellybot_users"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "chatId",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\u0027Select Trivia For Date\u0027).first().json.chatId }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "value":  {
+                                                                       "lastTriviaDate":  "={{ $(\u0027Select Trivia For Date\u0027).first().json.dateIso }}"
+                                                                   },
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "lastTriviaDate",
+                                                                            "displayName":  "lastTriviaDate",
+                                                                            "type":  "string",
+                                                                            "display":  true,
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "canBeUsedToMatch":  true
+                                                                        }
+                                                                    ]
+                                                     }
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Load Daily Trivia",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Load Daily Trivia":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Select Trivia For Date",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Select Trivia For Date":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Has Trivia Text?",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Has Trivia Text?":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Send Daily Trivia",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Send Daily Trivia":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Trivia Sent Successfully?",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Trivia Sent Successfully?":  {
+                                                          "main":  [
+                                                                       [
+                                                                           {
+                                                                               "node":  "Mark Trivia Sent Today",
+                                                                               "type":  "main",
+                                                                               "index":  0
+                                                                           }
+                                                                       ]
+                                                                   ]
+                                                      }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "timezone":  "America/Mexico_City",
+                     "saveDataSuccessExecution":  "none",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC"
+                 }
+}

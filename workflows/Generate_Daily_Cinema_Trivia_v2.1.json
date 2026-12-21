@@ -1,0 +1,242 @@
+﻿{
+    "name":  "Generate Daily Cinema Trivia v2.1",
+    "description":  "Generates one verified daily cinema/TV trivia fact from Wikipedia On This Day via Gemini and stores it in jellybot_daily_trivia.",
+    "nodes":  [
+                  {
+                      "id":  "372aedcc-5575-4afc-a755-04ff7c584a74",
+                      "name":  "Daily at 00:05",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       0,
+                                       112
+                                   ],
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "cronExpression",
+                                                                           "expression":  "5 0 * * *"
+                                                                       }
+                                                                   ]
+                                                  }
+                                     }
+                  },
+                  {
+                      "id":  "9f9282ba-066e-4c54-9708-4f59c738f84f",
+                      "name":  "Fetch Wikipedia On This Day",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       224,
+                                       112
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "={{ (() =\u003e { const d = DateTime.now().setZone(\u0027America/Mexico_City\u0027); return `https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/all/${String(d.month).padStart(2, \u00270\u0027)}/${String(d.day).padStart(2, \u00270\u0027)}`; })() }}",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "User-Agent",
+                                                                                         "value":  "JellyBot/1.0 (https://n8n.example.com)"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "Accept",
+                                                                                         "value":  "application/json"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  12000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  2000
+                  },
+                  {
+                      "id":  "a17f260c-42f4-4a2c-9619-42dc22e5daf9",
+                      "name":  "Filter Cinema Candidates",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       448,
+                                       112
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  const months = [\u0027ene\u0027,\u0027feb\u0027,\u0027mar\u0027,\u0027abr\u0027,\u0027may\u0027,\u0027jun\u0027,\u0027jul\u0027,\u0027ago\u0027,\u0027sep\u0027,\u0027oct\u0027,\u0027nov\u0027,\u0027dic\u0027];\n  const now = DateTime.now().setZone(\u0027America/Mexico_City\u0027);\n  const date = now.toFormat(\u0027yyyy-MM-dd\u0027);\n  const dateHuman = `${now.day} ${months[now.month - 1]}`;\n  const resp = $(\u0027Fetch Wikipedia On This Day\u0027).first().json || {};\n  const body = resp.body || {};\n  const rx = /\\b(actor|actress|film|movie|cinema|director|screenwriter|filmmaker|television|tv series|oscar|academy award|hollywood|comedian|showrunner|animator|cinematographer|starring|blockbuster|sitcom)\\b/i;\n  const fmtList = (arr, max) =\u003e (Array.isArray(arr) ? arr : [])\n    .filter((x) =\u003e {\n      const txt = String(x?.text || \u0027\u0027);\n      const desc = Array.isArray(x?.pages) ? x.pages.map((p) =\u003e String(p?.description || \u0027\u0027)).join(\u0027 \u0027) : \u0027\u0027;\n      return rx.test(txt) || rx.test(desc);\n    })\n    .slice(0, max)\n    .map((x) =\u003e `- (${x.year || \u0027?\u0027}) ${String(x.text || \u0027\u0027).trim()}`);\n  const births = fmtList(body.births, 25);\n  const events = [...fmtList(body.selected, 10), ...fmtList(body.events, 15)].slice(0, 20);\n  return { date, dateHuman, currentYear: now.year, hasFacts: (births.length + events.length) \u003e 0, birthsText: births.join(\u0027\\n\u0027), eventsText: events.join(\u0027\\n\u0027) };\n})() }}"
+                                     }
+                  },
+                  {
+                      "id":  "fec370a7-7de7-41e5-bcb3-4dc3d2efef89",
+                      "name":  "Generate Trivia with Gemini",
+                      "type":  "@n8n/n8n-nodes-langchain.chainLlm",
+                      "typeVersion":  1.9,
+                      "position":  [
+                                       672,
+                                       112
+                                   ],
+                      "parameters":  {
+                                         "promptType":  "define",
+                                         "text":  "={{ (() =\u003e {\n  const it = $(\u0027Filter Cinema Candidates\u0027).first().json;\n  if (it.hasFacts) {\n    return `Hoy es ${it.dateHuman} de ${it.currentYear}. Elige UN SOLO hecho o cumpleaños MUY famoso e interesante del mundo del cine o la televisión de la lista verificada de abajo (prioriza actores/actrices muy reconocidos, directores famosos o estrenos icónicos).\n\nNacimientos verificados hoy:\n${it.birthsText || \u0027(ninguno)\u0027}\n\nEventos verificados hoy:\n${it.eventsText || \u0027(ninguno)\u0027}\n\nReglas estrictas:\n1. Usa ÚNICAMENTE un dato que aparezca arriba; NO inventes fechas, premios ni películas que no sean 100% reales.\n2. Escribe en español natural (estilo mexicano amigable y cinéfilo), máximo 3 líneas cortas.\n3. Empieza EXACTAMENTE con: 🎞️ \u003cb\u003eDato cinéfilo de hoy (${it.dateHuman})\u003c/b\u003e\n4. Usa SOLO HTML simple de Telegram (\u003cb\u003e, \u003ci\u003e); PROHIBIDO usar Markdown (**, *, #).\n5. Termina con una pregunta corta e interactiva invitando a preguntar por alguna peli o serie en Jellyfin (NUNCA menciones Seerr).\n6. Devuelve SOLO el texto final listo para enviar a Telegram.`;\n  }\n  return `Hoy es ${it.dateHuman} de ${it.currentYear}. Comparte UNA curiosidad real y verificada sobre una película o serie muy famosa (sin inventar aniversarios ni cumpleaños de hoy). Empieza con: 🎞️ \u003cb\u003eDato cinéfilo de hoy (${it.dateHuman})\u003c/b\u003e. Máximo 3 líneas en español amigable usando SOLO HTML simple (\u003cb\u003e, \u003ci\u003e), sin Markdown, y cierra invitando a buscarla en Jellyfin (sin mencionar Seerr).`;\n})() }}"
+                                     }
+                  },
+                  {
+                      "id":  "ff327ec1-bc89-4420-9407-551114b2a109",
+                      "name":  "Gemini Trivia Model",
+                      "type":  "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       752,
+                                       336
+                                   ],
+                      "parameters":  {
+                                         "modelName":  "models/gemini-3.5-flash-lite",
+                                         "options":  {
+                                                         "temperature":  0.4,
+                                                         "maxOutputTokens":  350
+                                                     }
+                                     },
+                      "credentials":  {
+                                          "googlePalmApi":  {
+                                                                "id":  "YOUR_GEMINI_CREDENTIAL_ID",
+                                                                "name":  "Google Gemini(PaLM) Api account"
+                                                            }
+                                      }
+                  },
+                  {
+                      "id":  "5cf08710-063e-4b74-89bc-54a6f5c202c6",
+                      "name":  "Save Daily Trivia",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       1024,
+                                       112
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "upsert",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_DAILY_TRIVIA",
+                                                             "cachedResultName":  "jellybot_daily_trivia"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "date",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\u0027Filter Cinema Candidates\u0027).first().json.date }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "value":  {
+                                                                       "date":  "={{ $(\u0027Filter Cinema Candidates\u0027).first().json.date }}",
+                                                                       "factText":  "={{ String($(\u0027Generate Trivia with Gemini\u0027).first().json?.text || \u0027\u0027).replace(/\\*\\*(.+?)\\*\\*/g, \u0027\u003cb\u003e$1\u003c/b\u003e\u0027).trim() }}"
+                                                                   },
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "date",
+                                                                            "displayName":  "date",
+                                                                            "type":  "string",
+                                                                            "display":  true,
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "factText",
+                                                                            "displayName":  "factText",
+                                                                            "type":  "string",
+                                                                            "display":  true,
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "canBeUsedToMatch":  true
+                                                                        }
+                                                                    ]
+                                                     }
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "Daily at 00:05":  {
+                                               "main":  [
+                                                            [
+                                                                {
+                                                                    "node":  "Fetch Wikipedia On This Day",
+                                                                    "type":  "main",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                           },
+                        "Fetch Wikipedia On This Day":  {
+                                                            "main":  [
+                                                                         [
+                                                                             {
+                                                                                 "node":  "Filter Cinema Candidates",
+                                                                                 "type":  "main",
+                                                                                 "index":  0
+                                                                             }
+                                                                         ]
+                                                                     ]
+                                                        },
+                        "Filter Cinema Candidates":  {
+                                                         "main":  [
+                                                                      [
+                                                                          {
+                                                                              "node":  "Generate Trivia with Gemini",
+                                                                              "type":  "main",
+                                                                              "index":  0
+                                                                          }
+                                                                      ]
+                                                                  ]
+                                                     },
+                        "Generate Trivia with Gemini":  {
+                                                            "main":  [
+                                                                         [
+                                                                             {
+                                                                                 "node":  "Save Daily Trivia",
+                                                                                 "type":  "main",
+                                                                                 "index":  0
+                                                                             }
+                                                                         ]
+                                                                     ]
+                                                        },
+                        "Gemini Trivia Model":  {
+                                                    "ai_languageModel":  [
+                                                                             [
+                                                                                 {
+                                                                                     "node":  "Generate Trivia with Gemini",
+                                                                                     "type":  "ai_languageModel",
+                                                                                     "index":  0
+                                                                                 }
+                                                                             ]
+                                                                         ]
+                                                }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "timezone":  "America/Mexico_City",
+                     "saveDataSuccessExecution":  "all",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC"
+                 }
+}

@@ -1,0 +1,14 @@
+{
+  "literals": [
+    { "from": "https://n8n.mydomain.tld", "to": "https://n8n.example.com" },
+    { "from": "https://jellyfin.mydomain.tld", "to": "https://jellyfin.example.com" },
+    { "from": "http://192.168.1.50:8096", "to": "http://YOUR_JELLYFIN_HOST:8096" },
+    { "from": "http://192.168.1.50:5055", "to": "http://YOUR_SEERR_HOST:5055" },
+    { "from": "http://192.168.1.50:7878", "to": "http://YOUR_RADARR_HOST:7878" },
+    { "from": "http://192.168.1.50:8989", "to": "http://YOUR_SONARR_HOST:8989" },
+    { "from": "http://192.168.1.50:9696", "to": "http://YOUR_PROWLARR_HOST:9696" },
+    { "from": "http://192.168.1.50:8080", "to": "http://YOUR_QBITTORRENT_HOST:8080" },
+    { "from": "123456789", "to": "YOUR_ADMIN_TELEGRAM_CHAT_ID" }
+  ],
+  "regexes": []
+}

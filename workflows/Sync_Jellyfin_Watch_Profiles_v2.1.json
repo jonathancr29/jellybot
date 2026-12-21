@@ -1,0 +1,353 @@
+﻿{
+    "name":  "Sync Jellyfin Watch Profiles v2.1",
+    "description":  "Nightly cron that builds compact watch-history summaries per Jellyfin user to personalize AI recommendations.",
+    "nodes":  [
+                  {
+                      "id":  "c8a08c62-ffc0-4ddd-8843-0847da7dbd22",
+                      "name":  "Daily 04:00 Sync",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.4,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "days",
+                                                                           "daysInterval":  1,
+                                                                           "triggerAtHour":  4,
+                                                                           "triggerAtMinute":  0
+                                                                       }
+                                                                   ]
+                                                  }
+                                     }
+                  },
+                  {
+                      "id":  "b9636dc2-b231-47f4-a9fd-a8d3239312aa",
+                      "name":  "Load Approved Users",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       272,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_USERS",
+                                                             "cachedResultName":  "jellybot_users"
+                                                         },
+                                         "returnAll":  true
+                                     }
+                  },
+                  {
+                      "id":  "f30188d2-a342-4d51-bc06-d5d3d7ebba84",
+                      "name":  "Collect Distinct Jellyfin Users",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       496,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "language":  "javaScript",
+                                         "jsCode":  "const rows = $(\u0027Load Approved Users\u0027).all().map(i =\u003e i.json);\nconst seen = new Map();\nfor (const r of rows) {\n  const jfId = String(r.jellyfinUserId || \u0027\u0027).trim();\n  if (!jfId) continue;\n  if (r.isAllowed === false) continue;\n  if (!seen.has(jfId)) {\n    seen.set(jfId, { jellyfinUserId: jfId, jellyfinUserName: String(r.jellyfinUserName || r.userName || \u0027\u0027).trim() });\n  }\n}\nreturn Array.from(seen.values()).map(v =\u003e ({ json: v }));"
+                                     }
+                  },
+                  {
+                      "id":  "9f07998a-1dec-409f-a383-85834c842d2d",
+                      "name":  "Fetch Watched Titles",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       800,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "=http://YOUR_JELLYFIN_HOST:8096/Items?userId={{ encodeURIComponent($(\u0027Collect Distinct Jellyfin Users\u0027).item.json.jellyfinUserId) }}\u0026Recursive=true\u0026IncludeItemTypes=Movie,Series\u0026IsPlayed=true\u0026SortBy=DatePlayed\u0026SortOrder=Descending\u0026Limit=80\u0026Fields=Genres,UserData",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  8000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  3,
+                      "waitBetweenTries":  5000,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "0a58469d-eb12-44b9-8474-0f781738eaa9",
+                      "name":  "Get User Progress",
+                      "type":  "n8n-nodes-base.executeWorkflow",
+                      "typeVersion":  1.4,
+                      "position":  [
+                                       1024,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "source":  "database",
+                                         "workflowId":  {
+                                                            "__rl":  true,
+                                                            "mode":  "id",
+                                                            "value":  "wrIk5zD1LXanHdJm",
+                                                            "cachedResultName":  "Get Jellyfin User Progress v2.1"
+                                                        },
+                                         "mode":  "each",
+                                         "workflowInputs":  {
+                                                                "mappingMode":  "defineBelow",
+                                                                "value":  {
+                                                                              "jellyfinUserId":  "={{ $(\u0027Collect Distinct Jellyfin Users\u0027).item.json.jellyfinUserId }}"
+                                                                          },
+                                                                "matchingColumns":  [
+
+                                                                                    ],
+                                                                "schema":  [
+                                                                               {
+                                                                                   "id":  "jellyfinUserId",
+                                                                                   "displayName":  "jellyfinUserId",
+                                                                                   "required":  false,
+                                                                                   "defaultMatch":  false,
+                                                                                   "display":  true,
+                                                                                   "canBeUsedToMatch":  true,
+                                                                                   "type":  "string"
+                                                                               }
+                                                                           ]
+                                                            },
+                                         "options":  {
+                                                         "waitForSubWorkflow":  true
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput"
+                  },
+                  {
+                      "id":  "cc531ea8-44bf-41cb-91fd-e53795f44a0d",
+                      "name":  "Build Watch Profile Summary",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.5,
+                      "position":  [
+                                       1248,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "mode":  "raw",
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ (() =\u003e {\n  const jfId = $(\u0027Collect Distinct Jellyfin Users\u0027).item.json.jellyfinUserId;\n  const watchedResp = $(\u0027Fetch Watched Titles\u0027).item.json || {};\n  const progressResp = $(\u0027Get User Progress\u0027).item.json || {};\n  const watchedOk = Array.isArray(watchedResp?.Items);\n  const progressOk = Boolean(progressResp?.ok);\n  if (!watchedOk \u0026\u0026 !progressOk) {\n    return { jellyfinUserId: jfId, hasData: false, watchProfile: \u0027\u0027, watchProfileUpdatedAt: DateTime.now().toISO() };\n  }\n  const items = watchedOk ? watchedResp.Items : [];\n  const genreCounts = {};\n  let movieCount = 0;\n  let seriesCount = 0;\n  for (const it of items) {\n    if (it.Type === \u0027Series\u0027) seriesCount++;\n    else movieCount++;\n    for (const g of (Array.isArray(it.Genres) ? it.Genres : [])) {\n      const key = String(g || \u0027\u0027).trim();\n      if (key) genreCounts[key] = (genreCounts[key] || 0) + 1;\n    }\n  }\n  const topGenres = Object.entries(genreCounts).sort((a, b) =\u003e b[1] - a[1]).slice(0, 5).map(([g, c]) =\u003e `${g} (${c})`);\n  const recentTitles = items.slice(0, 10).map(it =\u003e it.ProductionYear ? `${it.Name} (${it.ProductionYear})` : String(it.Name || \u0027\u0027)).filter(Boolean);\n  const parts = [];\n  if (topGenres.length \u003e 0) parts.push(`Géneros top: ${topGenres.join(\u0027, \u0027)}.`);\n  if (movieCount + seriesCount \u003e 0) parts.push(`Vistas en cuenta: ${movieCount} pelis, ${seriesCount} series.`);\n  if (recentTitles.length \u003e 0) parts.push(`Últimas vistas: ${recentTitles.join(\u0027, \u0027)}.`);\n  if (progressResp?.progressSummary) parts.push(`En progreso: ${progressResp.progressSummary}.`);\n  return { jellyfinUserId: jfId, hasData: true, watchProfile: parts.join(\u0027 \u0027).slice(0, 480), watchProfileUpdatedAt: DateTime.now().toISO() };\n})() }}"
+                                     }
+                  },
+                  {
+                      "id":  "36fb8a80-e2eb-477a-85d5-1277752e32b9",
+                      "name":  "Jellyfin Responded",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       1472,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-has-data",
+                                                                                   "leftValue":  "={{ $(\u0027Build Watch Profile Summary\u0027).item.json.hasData }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ]
+                                                        }
+                                     }
+                  },
+                  {
+                      "id":  "5451aa74-578e-4366-82a4-d4d745de6117",
+                      "name":  "Save Watch Profile",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       1696,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_USERS",
+                                                             "cachedResultName":  "jellybot_users"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "jellyfinUserId",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\u0027Build Watch Profile Summary\u0027).item.json.jellyfinUserId }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "value":  {
+                                                                       "watchProfile":  "={{ $(\u0027Build Watch Profile Summary\u0027).item.json.watchProfile }}",
+                                                                       "watchProfileUpdatedAt":  "={{ $(\u0027Build Watch Profile Summary\u0027).item.json.watchProfileUpdatedAt }}"
+                                                                   },
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "watchProfile",
+                                                                            "displayName":  "watchProfile",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "id":  "watchProfileUpdatedAt",
+                                                                            "displayName":  "watchProfileUpdatedAt",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "type":  "string"
+                                                                        }
+                                                                    ]
+                                                     }
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "Daily 04:00 Sync":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Load Approved Users",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Load Approved Users":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Collect Distinct Jellyfin Users",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Collect Distinct Jellyfin Users":  {
+                                                                "main":  [
+                                                                             [
+                                                                                 {
+                                                                                     "node":  "Fetch Watched Titles",
+                                                                                     "type":  "main",
+                                                                                     "index":  0
+                                                                                 }
+                                                                             ]
+                                                                         ]
+                                                            },
+                        "Fetch Watched Titles":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Get User Progress",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Get User Progress":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Build Watch Profile Summary",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Build Watch Profile Summary":  {
+                                                            "main":  [
+                                                                         [
+                                                                             {
+                                                                                 "node":  "Jellyfin Responded",
+                                                                                 "type":  "main",
+                                                                                 "index":  0
+                                                                             }
+                                                                         ]
+                                                                     ]
+                                                        },
+                        "Jellyfin Responded":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "Save Watch Profile",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "timezone":  "America/Mexico_City",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC"
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "9126d4d2-49ea-4aaa-8a45-887462cacceb",
+                           "name":  "Collect Linked Accounts",
+                           "nodeNames":  [
+                                             "Load Approved Users",
+                                             "Collect Distinct Jellyfin Users"
+                                         ],
+                           "description":  "Reads approved jellybot_users rows and deduplicates shared Jellyfin IDs"
+                       },
+                       {
+                           "id":  "3892a1d5-97d3-4ad4-9543-999107e323c3",
+                           "name":  "Sync Watch Profiles",
+                           "nodeNames":  [
+                                             "Fetch Watched Titles",
+                                             "Get User Progress",
+                                             "Build Watch Profile Summary",
+                                             "Jellyfin Responded",
+                                             "Save Watch Profile"
+                                         ],
+                           "description":  "Fetches watched titles and live progress per Jellyfin ID and updates watchProfile"
+                       }
+                   ]
+}
