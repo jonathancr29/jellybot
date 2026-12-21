@@ -15,6 +15,10 @@
   </p>
 
   <p>
+    <a href="https://jonathancr29.github.io/jellybot/?lang=es"><img src="https://img.shields.io/badge/🚀%20Demo%20en%20Vivo-Probar%20Simulador%20Interactivo-8B5CF6?style=for-the-badge" alt="Probar Demo Interactivo" /></a>
+  </p>
+
+  <p>
     <img src="https://img.shields.io/badge/n8n-22%20Workflows%20Modulares-EA4B71?style=flat-square" alt="n8n" />
     <img src="https://img.shields.io/badge/Telegram-Bot%20API-26A5E4?style=flat-square" alt="Telegram" />
     <img src="https://img.shields.io/badge/IA-Gemini%20Flash%20Lite-4285F4?style=flat-square" alt="Gemini" />
@@ -33,6 +37,39 @@
 Administrar un servidor privado de Jellyfin para familia y amigos suele implicar explicar varias apps web, responder mensajes de *"¿tienes esta peli?"*, aprobar descargas a mano y liberar espacio en disco periódicamente.
 
 **JellyBot** concentra toda esa experiencia en un solo chat de Telegram, manteniendo el consumo de IA al mínimo: todos los comandos operativos corren con **0 tokens** y el agente de IA se reserva únicamente para búsquedas en lenguaje natural, tramas, cartelera y recomendaciones personalizadas.
+
+---
+
+## Vista previa y Demo Interactivo
+
+> **[🚀 Abrir el Demo Interactivo en el Navegador](https://jonathancr29.github.io/jellybot/?lang=es)** — prueba sin instalar nada el login guiado en 2 pasos, búsqueda con IA, `/requests` en vivo, reciclaje por niveles (`🌱 Base → 🥈 Plata`) y la vista Invitado vs Admin (con datos ficticios).
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/preview-search.png" alt="Búsqueda IA y solicitud en un toque" width="320" /><br />
+      <strong>Búsqueda IA y Solicitud en 1 Toque</strong><br />
+      <sub>Tarjeta con póster, sinopsis, enlace a tráiler y disponibilidad</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/preview-requests.png" alt="Descargas en vivo con porcentaje y ETA" width="320" /><br />
+      <strong>Descargas en Vivo (<code>/requests</code>)</strong><br />
+      <sub>Porcentaje y ETA real vía Radarr/Sonarr/qBittorrent y vencimientos</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/preview-recycle.png" alt="Programa de reciclaje por niveles" width="320" /><br />
+      <strong>Programa de Reciclaje (<code>/reciclaje</code>)</strong><br />
+      <sub>Avisos tras terminar de ver y mejora automática de cuotas en Seerr</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/preview-status.png" alt="Salud del servidor y perfil de usuario" width="320" /><br />
+      <strong>Salud del Servidor y Perfil (<code>/status</code> · <code>/perfil</code>)</strong><br />
+      <sub>Estado en vivo de los 6 servicios para admin y cuotas/gustos del usuario</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -59,6 +96,64 @@ Administrar un servidor privado de Jellyfin para familia y amigos suele implicar
 ## Arquitectura (22 workflows modulares en n8n)
 
 JellyBot v2.1 suma **22 workflows** (`506` nodos en total) respaldados por **5 Data Tables** de n8n:
+
+```mermaid
+flowchart LR
+    subgraph Users["Clientes Telegram"]
+        TG_G["Invitados y Familia"]
+        TG_A["Administrador"]
+    end
+
+    subgraph N8N["n8n Autohospedado (22 Workflows Modulares)"]
+        ORCH["JellyBot v2.1\nOrquestador y Router de 18 Botones"]
+        FAST["Comandos 0 Tokens\n/start, /login, /requests, /reciclaje, /perfil, /status"]
+        ADMIN["Handle Admin Commands v2.1\n9 Comandos Admin"]
+        AGENT["Agente IA Gemini\nBúsqueda Natural y Recomendaciones"]
+        HOOKS["Webhooks (X-Webhook-Secret)\nJellyfin Item Added y Eventos Seerr"]
+        CRONS["5 Crons Programados\nReciclaje, Caducidad, Sync, Perfiles, Trivia"]
+        DB[("5 n8n Data Tables\nusers · requests · reports · trivia · ops")]
+    end
+
+    subgraph External["IA y Metadatos"]
+        GEMINI["Google Gemini"]
+        TMDB["TMDB API"]
+        WIKI["Wikipedia On This Day"]
+    end
+
+    subgraph Media["Stack Local de Medios"]
+        JF["Jellyfin"]
+        SEERR["Seerr (Jellyseerr/Overseerr)"]
+        ARR["Radarr y Sonarr"]
+        QBIT["Prowlarr y qBittorrent"]
+    end
+
+    TG_G <--> ORCH
+    TG_A <--> ORCH
+    ORCH --> FAST
+    ORCH --> ADMIN
+    ORCH --> AGENT
+    ORCH <--> DB
+    FAST <--> DB
+    ADMIN <--> DB
+    HOOKS --> DB
+    CRONS <--> DB
+
+    AGENT <--> GEMINI
+    AGENT <--> TMDB
+    AGENT <--> JF
+    CRONS --> WIKI
+
+    FAST <--> SEERR
+    FAST <--> ARR
+    FAST <--> QBIT
+    ADMIN <--> SEERR
+    ADMIN <--> ARR
+    JF -->|"Webhooks"| HOOKS
+    SEERR -->|"Webhooks"| HOOKS
+    CRONS <--> JF
+    CRONS <--> ARR
+    CRONS <--> SEERR
+```
 
 | Categoría | Workflows | Responsabilidad |
 |---|---|---|

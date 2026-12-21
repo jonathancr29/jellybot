@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JellyBot — Interactive Telegram Demo</title>
+  <meta name="description" content="Try JellyBot interactively: self-hosted Telegram AI & media-request bot for Jellyfin, Seerr, Radarr, Sonarr, Prowlarr & qBittorrent built on n8n." />
+  <style>
+    :root {
+      --bg-page: #080b14;
+      --bg-card: #101626;
+      --bg-card-2: #141d31;
+      --border: rgba(148, 163, 184, 0.14);
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --purple: #8b5cf6;
+      --cyan: #22d3ee;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --tg-bg: #0e1621;
+      --tg-header: #17212b;
+      --tg-bot: #182533;
+      --tg-user: #2b5278;
+      --tg-btn: rgba(255, 255, 255, 0.08);
+      --tg-btn-hover: rgba(255, 255, 255, 0.16);
+      --tg-accent: #6ab2f2;
+      --tg-quote-bg: rgba(56, 189, 248, 0.10);
+      --tg-quote-border: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(900px 480px at 12% 0%, rgba(139, 92, 246, 0.18), transparent 60%),
+        radial-gradient(760px 480px at 90% 10%, rgba(34, 211, 238, 0.14), transparent 60%),
+        var(--bg-page);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Nav */
+    .topbar {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-dot {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--purple), var(--cyan));
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      box-shadow: 0 0 20px rgba(139, 92, 246, 0.45);
+    }
+    .brand span.sub {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.18);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      color: #c4b5fd;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill-group {
+      display: inline-flex;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .pill-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill-btn.active {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.32), rgba(34, 211, 238, 0.25));
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.45);
+    }
+    .gh-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .gh-link:hover {
+      text-decoration: none;
+      border-color: rgba(34, 211, 238, 0.5);
+      background: var(--bg-card-2);
+    }
+
+    /* Main Grid */
+    .main {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 4px 20px 36px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Left Info Panel */
+    .panel {
+      background: rgba(16, 22, 38, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .banner-img {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .hero-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #fff 20%, #c4b5fd 60%, #67e8f9 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-desc {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+    .section-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .scenario-btn {
+      text-align: left;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .scenario-btn:hover {
+      border-color: rgba(34, 211, 238, 0.5);
+      background: rgba(34, 211, 238, 0.08);
+      transform: translateY(-1px);
+    }
+    .scenario-btn .s-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .scenario-btn .s-sub {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+    }
+    .scenario-btn.wide {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(34, 211, 238, 0.12));
+      border-color: rgba(139, 92, 246, 0.35);
+    }
+
+    /* Live State Card */
+    .state-box {
+      background: rgba(8, 11, 20, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .state-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .tier-bar-wrap {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      overflow: hidden;
+    }
+    .tier-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--purple), var(--cyan));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .badge-mini {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    .stack-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .stack-pill {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    /* Telegram Phone / Window */
+    .tg-shell {
+      background: var(--tg-bg);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 740px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      position: relative;
+    }
+    .tg-header {
+      background: var(--tg-header);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      flex-shrink: 0;
+    }
+    .tg-header-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .tg-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #7c3aed, #22d3ee);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      box-shadow: 0 0 14px rgba(139, 92, 246, 0.45);
+    }
+    .tg-bot-name {
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tg-bot-sub {
+      font-size: 0.76rem;
+      color: #708499;
+    }
+    .tg-reset-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #cbd5e1;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .tg-reset-btn:hover { background: rgba(255, 255, 255, 0.13); }
+
+    /* Chat Canvas */
+    .tg-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background-image:
+        radial-gradient(circle at 20% 25%, rgba(139, 92, 246, 0.06) 0%, transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(34, 211, 238, 0.05) 0%, transparent 45%);
+      scroll-behavior: smooth;
+    }
+    .tg-messages::-webkit-scrollbar { width: 6px; }
+    .tg-messages::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 84%;
+      animation: msgIn 0.18s ease-out;
+    }
+    .msg-row.bot { align-self: flex-start; }
+    .msg-row.user { align-self: flex-end; }
+    .msg-row.system {
+      align-self: center;
+      max-width: 90%;
+    }
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .sys-pill {
+      font-size: 0.74rem;
+      color: #93c5fd;
+      background: rgba(30, 58, 138, 0.35);
+      border: 1px solid rgba(96, 165, 250, 0.25);
+      padding: 4px 12px;
+      border-radius: 999px;
+      text-align: center;
+    }
+
+    .bubble {
+      border-radius: 14px;
+      padding: 9px 12px 7px;
+      font-size: 0.87rem;
+      line-height: 1.45;
+      color: #f1f5f9;
+      position: relative;
+      word-wrap: break-word;
+    }
+    .msg-row.bot .bubble {
+      background: var(--tg-bot);
+      border-bottom-left-radius: 4px;
+    }
+    .msg-row.user .bubble {
+      background: var(--tg-user);
+      border-bottom-right-radius: 4px;
+    }
+    .bubble.has-poster {
+      padding: 0;
+      overflow: hidden;
+      width: 320px;
+      max-width: 100%;
+    }
+    .bubble-body {
+      padding: 10px 12px 8px;
+    }
+    .bubble-time {
+      display: block;
+      text-align: right;
+      font-size: 0.68rem;
+      color: rgba(203, 213, 225, 0.55);
+      margin-top: 4px;
+    }
+    .bubble code {
+      background: rgba(15, 23, 42, 0.55);
+      color: #93c5fd;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82em;
+    }
+    .tg-quote {
+      margin: 7px 0;
+      padding: 7px 10px;
+      background: var(--tg-quote-bg);
+      border-left: 3px solid var(--tg-quote-border);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: #dbeafe;
+    }
+    .quota-foot {
+      margin-top: 6px;
+      font-size: 0.76rem;
+      color: #94a3b8;
+    }
+
+    /* Stylized Poster Art (100% self-contained, zero hotlinks) */
+    .poster-art {
+      height: 175px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .poster-art::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(24, 37, 51, 0.92) 5%, transparent 65%);
+      pointer-events: none;
+    }
+    .poster-badge {
+      align-self: flex-start;
+      z-index: 1;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+    .poster-meta {
+      z-index: 1;
+    }
+    .poster-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: #fff;
+      text-shadow: 0 2px 12px rgba(0,0,0,0.65);
+    }
+    .poster-sub {
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    /* Inline Keyboard */
+    .inline-kb {
+      margin-top: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+    }
+    .kb-row {
+      display: flex;
+      gap: 4px;
+    }
+    .kb-btn {
+      flex: 1;
+      background: var(--tg-btn);
+      border: none;
+      color: #f8fafc;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.14s, transform 0.1s;
+      text-align: center;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .kb-btn:hover {
+      background: var(--tg-btn-hover);
+      text-decoration: none;
+    }
+    .kb-btn:active { transform: scale(0.98); }
+    .kb-btn.disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    /* Quick Prompt Chips above Composer */
+    .quick-bar {
+      background: #131c26;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 7px 12px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .quick-bar::-webkit-scrollbar { height: 0; }
+    .chip {
+      white-space: nowrap;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .chip:hover { background: rgba(56, 189, 248, 0.22); }
+
+    /* ForceReply Hint Banner */
+    .force-reply-bar {
+      display: none;
+      background: #1a2736;
+      border-top: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 7px 14px;
+      font-size: 0.78rem;
+      color: #bae6fd;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .force-reply-bar.visible { display: flex; }
+
+    /* Composer */
+    .tg-composer {
+      background: var(--tg-header);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      flex-shrink: 0;
+    }
+    .tg-input {
+      flex: 1;
+      background: #0e1621;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #fff;
+      font-size: 0.88rem;
+      padding: 9px 13px;
+      border-radius: 12px;
+      outline: none;
+    }
+    .tg-input:focus { border-color: rgba(106, 178, 242, 0.6); }
+    .tg-send {
+      background: linear-gradient(135deg, var(--purple), var(--cyan));
+      border: none;
+      color: #080b14;
+      font-weight: 800;
+      font-size: 0.84rem;
+      padding: 9px 15px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .tg-send:hover { opacity: 0.92; }
+
+    .footer {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 20px 28px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 940px) {
+      .main { grid-template-columns: 1fr; }
+      .tg-shell { height: 640px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot">🪼</div>
+      <span>JellyBot</span>
+      <span class="sub">v2.1 Interactive Demo</span>
+    </div>
+    <div class="nav-actions">
+      <div class="pill-group" role="group" aria-label="Role">
+        <button class="pill-btn active" id="roleGuestBtn" onclick="setRole('guest')">👤 Guest</button>
+        <button class="pill-btn" id="roleAdminBtn" onclick="setRole('admin')">🛡️ Admin</button>
+      </div>
+      <div class="pill-group" role="group" aria-label="Language">
+        <button class="pill-btn active" id="langEnBtn" onclick="setLang('en')">🇺🇸 EN</button>
+        <button class="pill-btn" id="langEsBtn" onclick="setLang('es')">🇪🇸 ES</button>
+      </div>
+      <a class="gh-link" href="https://github.com/jonathancr29/jellybot" target="_blank" rel="noopener">
+        ★ GitHub Repo
+      </a>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Left Control & Context Panel -->
+    <aside class="panel">
+      <img src="./jellybot-banner.png" alt="JellyBot Banner" class="banner-img" onerror="this.style.display='none'" />
+      <div>
+        <h1 class="hero-title" id="heroTitle">Try JellyBot in Your Browser</h1>
+        <p class="hero-desc" id="heroDesc">
+          Interactive client-side simulator with mock data — no server, no credentials, and zero API keys required. Click any scenario below or type directly into the Telegram chat.
+        </p>
+      </div>
+
+      <div>
+        <div class="section-label" id="scenariosLabel">Interactive Scenarios</div>
+        <div class="scenario-grid">
+          <button class="scenario-btn wide" onclick="runScenario('login')">
+            <span class="s-title" id="scLoginTitle">🔐 2-Step Guided Login</span>
+            <span class="s-sub" id="scLoginSub">ForceReply username → instant password deletion</span>
+          </button>
+          <button class="scenario-btn" onclick="runScenario('search_movie')">
+            <span class="s-title" id="scMovieTitle">🎬 Search Movie</span>
+            <span class="s-sub" id="scMovieSub">Poster + Request + Trailer</span>
+          </button>
+          <button class="scenario-btn" onclick="runScenario('search_tv')">
+            <span class="s-title" id="scTvTitle">📺 TV Season Picker</span>
+            <span class="s-sub" id="scTvSub">Request single season</span>
+          </button>
+          <button class="scenario-btn" onclick="runScenario('requests')">
+            <span class="s-title" id="scReqTitle">📥 /requests Live</span>
+            <span class="s-sub" id="scReqSub">Real % + ETA + In theaters</span>
+          </button>
+          <button class="scenario-btn" onclick="runScenario('recycle_prompt')">
+            <span class="s-title" id="scRecTitle">♻️ Recycle (+2 pts)</span>
+            <span class="s-sub" id="scRecSub">Upgrade Base → Silver!</span>
+          </button>
+          <button class="scenario-btn" onclick="runScenario('perfil')">
+            <span class="s-title" id="scProfTitle">👤 /perfil</span>
+            <span class="s-sub" id="scProfSub">Quotas, tier & tastes</span>
+          </button>
+          <button class="scenario-btn" onclick="runScenario('status')">
+            <span class="s-title" id="scStatTitle">🟢 /status</span>
+            <span class="s-sub" id="scStatSub">Guest vs Admin stack view</span>
+          </button>
+          <button class="scenario-btn wide" onclick="runScenario('trivia')">
+            <span class="s-title" id="scTriviaTitle">🍿 Daily Cinema Trivia + AI Plot Search</span>
+            <span class="s-sub" id="scTriviaSub">Wikipedia On This Day + vague-plot AI discovery</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="state-box">
+        <div class="state-row">
+          <strong id="stateUserLabel">Demo Account: alex_demo</strong>
+          <span class="badge-mini" id="stateTierBadge">🌱 Base · 4/10 pts</span>
+        </div>
+        <div class="tier-bar-wrap">
+          <div class="tier-bar-fill" id="tierBarFill" style="width: 40%"></div>
+        </div>
+        <div class="state-row" style="color: var(--text-muted); font-size: 0.76rem;">
+          <span id="stateQuotaText">Seerr quota: 1 movie / 7d · 1 season / 7d</span>
+          <span id="stateReqCount">3 active</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label" id="stackLabel">Self-Hosted Stack</div>
+        <div class="stack-pills">
+          <span class="stack-pill">n8n (22 workflows)</span>
+          <span class="stack-pill">Telegram Bot API</span>
+          <span class="stack-pill">Google Gemini</span>
+          <span class="stack-pill">Jellyfin</span>
+          <span class="stack-pill">Seerr</span>
+          <span class="stack-pill">Radarr & Sonarr</span>
+          <span class="stack-pill">Prowlarr</span>
+          <span class="stack-pill">qBittorrent</span>
+          <span class="stack-pill">GPLv3</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Interactive Telegram Simulator -->
+    <section class="tg-shell" aria-label="Telegram Simulator">
+      <div class="tg-header">
+        <div class="tg-header-left">
+          <div class="tg-avatar">🪼</div>
+          <div>
+            <div class="tg-bot-name">JellyBot <span style="font-size:0.7rem;color:#6ab2f2;font-weight:600;">bot</span></div>
+            <div class="tg-bot-sub" id="botSubtitle">online · simulated sandbox</div>
+          </div>
+        </div>
+        <button class="tg-reset-btn" onclick="resetChat()" id="resetBtn">↺ Reset</button>
+      </div>
+
+      <div class="tg-messages" id="chatMessages"></div>
+
+      <div class="force-reply-bar" id="forceReplyBar">
+        <span id="forceReplyText"></span>
+        <button class="pill-btn" style="color:#fca5a5;" onclick="cancelLogin()">✕</button>
+      </div>
+
+      <div class="quick-bar" id="quickBar"></div>
+
+      <form class="tg-composer" onsubmit="handleUserSubmit(event)">
+        <input class="tg-input" id="chatInput" type="text" autocomplete="off" placeholder="Type a command (/requests, /reciclaje) or movie plot..." />
+        <button class="tg-send" type="submit" id="sendBtn">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="footer">
+    JellyBot v2.1 · Open-Source Reference Architecture (<a href="https://github.com/jonathancr29/jellybot/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>) · Built by <a href="https://github.com/jonathancr29" target="_blank" rel="noopener">@jonathancr29</a> · Simulated data only.
+  </footer>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const state = {
+      lang: params.get('lang') === 'es' ? 'es' : 'en',
+      role: 'guest',
+      linked: true,
+      username: 'alex_demo',
+      loginStep: null, // null | 'user' | 'pass'
+      pendingUser: '',
+      points: 4,
+      downloadPct: 64,
+      downloadEta: 11,
+      recycledSeverance: false,
+      requests: [
+        { id: 101, title: 'Dune: Part Two', year: 2024, type: 'movie', user: 'alex_demo', status: 'downloading', keepForever: false },
+        { id: 102, title: 'Severance (S2)', year: 2025, type: 'tv', user: 'alex_demo', status: 'available', expires: '5d 14h', keepForever: false },
+        { id: 103, title: 'Avengers: Doomsday', year: 2026, type: 'movie', user: 'sam_demo', status: 'in_theaters', keepForever: false }
+      ]
+    };
+
+    const CATALOG = {
+      matrix: {
+        id: 'matrix',
+        type: 'movie',
+        title: { en: 'The Matrix Reloaded', es: 'Matrix recargado' },
+        year: 2003,
+        available: false,
+        gradient: 'linear-gradient(135deg, #064e3b 0%, #0f172a 55%, #10b981 100%)',
+        badge: 'SCI-FI · ACTION',
+        synopsis: {
+          en: 'Neo and the rebel leaders race against time before the machines discover Zion and destroy it. While searching for the truth about the Matrix, Neo must save Trinity from a dark fate.',
+          es: 'Neo y sus aliados corren contra el tiempo antes de que las máquinas descubran la ciudad de Zion y la destruyan. Mientras busca la verdad sobre la Matrix, Neo debe salvar a Trinity de un oscuro destino.'
+        },
+        trailer: 'https://www.youtube.com/results?search_query=The+Matrix+Reloaded+official+trailer'
+      },
+      walle: {
+        id: 'walle',
+        type: 'movie',
+        title: { en: 'WALL·E', es: 'WALL·E' },
+        year: 2008,
+        available: true,
+        gradient: 'linear-gradient(135deg, #92400e 0%, #1e1b4b 60%, #38bdf8 100%)',
+        badge: 'ANIMATION · SCI-FI',
+        synopsis: {
+          en: 'Hundreds of years after humanity abandoned a trash-covered Earth, a lonely waste-collecting robot discovers a new purpose when he meets a sleek probe named EVE.',
+          es: 'Cientos de años después de que la humanidad abandonara una Tierra cubierta de basura, un pequeño robot compactador descubre un nuevo propósito al conocer a EVA.'
+        },
+        trailer: 'https://www.youtube.com/results?search_query=WALL-E+official+trailer'
+      },
+      silo: {
+        id: 'silo',
+        type: 'tv',
+        title: { en: 'Silo', es: 'Silo' },
+        year: 2023,
+        available: false,
+        seasons: [1, 2],
+        gradient: 'linear-gradient(135deg, #312e81 0%, #0f172a 55%, #06b6d4 100%)',
+        badge: 'TV SERIES · MYSTERY',
+        synopsis: {
+          en: 'In a ruined and toxic future, thousands live in a giant underground silo governed by strict rules designed to protect them from the outside world.',
+          es: 'En un futuro tóxico y en ruinas, miles de personas viven en un gigantesco silo subterráneo bajo reglas estrictas pensadas para protegerlas del exterior.'
+        },
+        trailer: 'https://www.youtube.com/results?search_query=Silo+Apple+TV+official+trailer'
+      }
+    };
+
+    const I18N = {
+      en: {
+        heroTitle: 'Try JellyBot in Your Browser',
+        heroDesc: 'Interactive client-side simulator with mock data — no server, no credentials, and zero API keys required. Click any scenario below or type directly into the Telegram chat.',
+        scenariosLabel: 'Interactive Scenarios',
+        scLoginTitle: '🔐 2-Step Guided Login',
+        scLoginSub: 'ForceReply username → instant password deletion',
+        scMovieTitle: '🎬 Search Movie',
+        scMovieSub: 'Poster + Request + Trailer',
+        scTvTitle: '📺 TV Season Picker',
+        scTvSub: 'Request single season',
+        scReqTitle: '📥 /requests Live',
+        scReqSub: 'Real % + ETA + In theaters',
+        scRecTitle: '♻️ Recycle (+2 pts)',
+        scRecSub: 'Upgrade Base → Silver!',
+        scProfTitle: '👤 /perfil',
+        scProfSub: 'Quotas, tier & tastes',
+        scStatTitle: '🟢 /status',
+        scStatSub: 'Guest vs Admin stack view',
+        scTriviaTitle: '🍿 Daily Cinema Trivia + AI Plot Search',
+        scTriviaSub: 'Wikipedia On This Day + vague-plot AI discovery',
+        stackLabel: 'Self-Hosted Stack',
+        botSubtitle: 'online · simulated sandbox',
+        resetBtn: '↺ Reset',
+        sendBtn: 'Send',
+        placeholder: 'Type a command (/requests, /reciclaje) or movie plot...',
+        roleGuest: '👤 Guest',
+        roleAdmin: '🛡️ Admin',
+        chips: ['The Matrix Reloaded', 'robot cleaning trash', '/requests', '/reciclaje', '/perfil', '/status']
+      },
+      es: {
+        heroTitle: 'Prueba JellyBot en tu Navegador',
+        heroDesc: 'Simulador interactivo con datos ficticios — sin servidor, sin credenciales y sin API keys. Haz clic en cualquier escenario o escribe directo en el chat de Telegram.',
+        scenariosLabel: 'Escenarios Interactivos',
+        scLoginTitle: '🔐 Login Guiado en 2 Pasos',
+        scLoginSub: 'ForceReply usuario → borrado instantáneo de clave',
+        scMovieTitle: '🎬 Buscar Película',
+        scMovieSub: 'Póster + Solicitar + Tráiler',
+        scTvTitle: '📺 Selector de Temporada',
+        scTvSub: 'Pedir 1 temporada de serie',
+        scReqTitle: '📥 /requests en Vivo',
+        scReqSub: '% real + ETA + En cines',
+        scRecTitle: '♻️ Reciclar (+2 pts)',
+        scRecSub: '¡Sube de Base a Plata!',
+        scProfTitle: '👤 /perfil',
+        scProfSub: 'Cuotas, nivel y gustos',
+        scStatTitle: '🟢 /status',
+        scStatSub: 'Vista Invitado vs Admin',
+        scTriviaTitle: '🍿 Dato Cinéfilo + Búsqueda IA por Trama',
+        scTriviaSub: 'Wikipedia On This Day + búsqueda en lenguaje natural',
+        stackLabel: 'Stack Autohospedado',
+        botSubtitle: 'en línea · entorno simulado',
+        resetBtn: '↺ Reiniciar',
+        sendBtn: 'Enviar',
+        placeholder: 'Escribe un comando (/requests, /reciclaje) o una trama...',
+        roleGuest: '👤 Invitado',
+        roleAdmin: '🛡️ Admin',
+        chips: ['Matrix recargado', 'robot que limpia basura', '/requests', '/reciclaje', '/perfil', '/status']
+      }
+    };
+
+    function getTier(pts) {
+      if (pts >= 10) return { key: 'gold', icon: '🥇', name: state.lang === 'es' ? 'Oro' : 'Gold', movies: 3, mDays: 7, tv: 2, tDays: 10 };
+      if (pts >= 5)  return { key: 'silver', icon: '🥈', name: state.lang === 'es' ? 'Plata' : 'Silver', movies: 2, mDays: 7, tv: 1, tDays: 7 };
+      return { key: 'base', icon: '🌱', name: 'Base', movies: 1, mDays: 7, tv: 1, tDays: 7 };
+    }
+
+    function nowTime() {
+      const d = new Date();
+      return d.toTimeString().slice(0, 5);
+    }
+
+    function updateSidebarState() {
+      const t = I18N[state.lang];
+      const tier = getTier(state.points);
+      document.getElementById('heroTitle').textContent = t.heroTitle;
+      document.getElementById('heroDesc').textContent = t.heroDesc;
+      document.getElementById('scenariosLabel').textContent = t.scenariosLabel;
+      document.getElementById('scLoginTitle').textContent = t.scLoginTitle;
+      document.getElementById('scLoginSub').textContent = t.scLoginSub;
+      document.getElementById('scMovieTitle').textContent = t.scMovieTitle;
+      document.getElementById('scMovieSub').textContent = t.scMovieSub;
+      document.getElementById('scTvTitle').textContent = t.scTvTitle;
+      document.getElementById('scTvSub').textContent = t.scTvSub;
+      document.getElementById('scReqTitle').textContent = t.scReqTitle;
+      document.getElementById('scReqSub').textContent = t.scReqSub;
+      document.getElementById('scRecTitle').textContent = t.scRecTitle;
+      document.getElementById('scRecSub').textContent = t.scRecSub;
+      document.getElementById('scProfTitle').textContent = t.scProfTitle;
+      document.getElementById('scProfSub').textContent = t.scProfSub;
+      document.getElementById('scStatTitle').textContent = t.scStatTitle;
+      document.getElementById('scStatSub').textContent = t.scStatSub;
+      document.getElementById('scTriviaTitle').textContent = t.scTriviaTitle;
+      document.getElementById('scTriviaSub').textContent = t.scTriviaSub;
+      document.getElementById('stackLabel').textContent = t.stackLabel;
+      document.getElementById('botSubtitle').textContent = t.botSubtitle;
+      document.getElementById('resetBtn').textContent = t.resetBtn;
+      document.getElementById('sendBtn').textContent = t.sendBtn;
+      document.getElementById('chatInput').placeholder = t.placeholder;
+      document.getElementById('roleGuestBtn').textContent = t.roleGuest;
+      document.getElementById('roleAdminBtn').textContent = t.roleAdmin;
+
+      const isAdmin = state.role === 'admin';
+      const userName = isAdmin ? 'admin_demo' : state.username;
+      document.getElementById('stateUserLabel').textContent =
+        (state.lang === 'es' ? 'Cuenta demo: ' : 'Demo Account: ') + userName;
+      document.getElementById('stateTierBadge').textContent = isAdmin
+        ? (state.lang === 'es' ? '🛡️ Admin · ∞ Ilimitado' : '🛡️ Admin · ∞ Unlimited')
+        : `${tier.icon} ${tier.name} · ${state.points}/10 pts`;
+      document.getElementById('tierBarFill').style.width = isAdmin ? '100%' : `${Math.min(100, state.points * 10)}%`;
+      document.getElementById('stateQuotaText').textContent = isAdmin
+        ? (state.lang === 'es' ? 'Cuota Seerr: ∞ Ilimitada' : 'Seerr quota: ∞ Unlimited')
+        : (state.lang === 'es'
+            ? `Cuota Seerr: ${tier.movies} peli/${tier.mDays}d · ${tier.tv} temp/${tier.tDays}d`
+            : `Seerr quota: ${tier.movies} movie/${tier.mDays}d · ${tier.tv} season/${tier.tDays}d`);
+
+      const visibleReqs = isAdmin ? state.requests : state.requests.filter(r => r.user === state.username);
+      document.getElementById('stateReqCount').textContent =
+        `${visibleReqs.length} ` + (state.lang === 'es' ? 'activas' : 'active');
+
+      // Quick chips
+      const qb = document.getElementById('quickBar');
+      qb.innerHTML = '';
+      t.chips.forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'chip';
+        b.textContent = c;
+        b.onclick = () => processUserInput(c);
+        qb.appendChild(b);
+      });
+
+      document.getElementById('langEnBtn').classList.toggle('active', state.lang === 'en');
+      document.getElementById('langEsBtn').classList.toggle('active', state.lang === 'es');
+      document.getElementById('roleGuestBtn').classList.toggle('active', state.role === 'guest');
+      document.getElementById('roleAdminBtn').classList.toggle('active', state.role === 'admin');
+    }
+
+    function addSystemPill(text) {
+      const box = document.getElementById('chatMessages');
+      const row = document.createElement('div');
+      row.className = 'msg-row system';
+      row.innerHTML = `<div class="sys-pill">${text}</div>`;
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function addUserMsg(text) {
+      const box = document.getElementById('chatMessages');
+      const row = document.createElement('div');
+      row.className = 'msg-row user';
+      row.innerHTML = `<div class="bubble">${escapeHtml(text)}<span class="bubble-time">${nowTime()} ✓✓</span></div>`;
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+      return row;
+    }
+
+    function addBotMsg({ html, poster, buttons }) {
+      const box = document.getElementById('chatMessages');
+      const row = document.createElement('div');
+      row.className = 'msg-row bot';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble' + (poster ? ' has-poster' : '');
+
+      if (poster) {
+        bubble.innerHTML = `
+          <div class="poster-art" style="background:${poster.gradient}">
+            <span class="poster-badge">${poster.badge}</span>
+            <div class="poster-meta">
+              <div class="poster-title">${poster.title}</div>
+              <div class="poster-sub">${poster.year}</div>
+            </div>
+          </div>
+          <div class="bubble-body">
+            ${html}
+            <span class="bubble-time">${nowTime()}</span>
+          </div>
+        `;
+      } else {
+        bubble.innerHTML = `${html}<span class="bubble-time">${nowTime()}</span>`;
+      }
+
+      row.appendChild(bubble);
+
+      if (buttons && buttons.length) {
+        const kb = document.createElement('div');
+        kb.className = 'inline-kb';
+        buttons.forEach(btnRow => {
+          const r = document.createElement('div');
+          r.className = 'kb-row';
+          btnRow.forEach(b => {
+            if (b.url) {
+              const a = document.createElement('a');
+              a.className = 'kb-btn';
+              a.href = b.url;
+              a.target = '_blank';
+              a.rel = 'noopener';
+              a.textContent = b.label + ' ↗';
+              r.appendChild(a);
+            } else {
+              const el = document.createElement('button');
+              el.className = 'kb-btn';
+              el.textContent = b.label;
+              el.onclick = () => {
+                if (b.once) kb.querySelectorAll('button').forEach(x => x.classList.add('disabled'));
+                b.onClick();
+              };
+              r.appendChild(el);
+            }
+          });
+          kb.appendChild(r);
+        });
+        row.appendChild(kb);
+      }
+
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function setForceReply(text) {
+      const bar = document.getElementById('forceReplyBar');
+      const input = document.getElementById('chatInput');
+      if (text) {
+        document.getElementById('forceReplyText').textContent = text;
+        bar.classList.add('visible');
+        input.type = state.loginStep === 'pass' ? 'password' : 'text';
+        input.focus();
+      } else {
+        bar.classList.remove('visible');
+        input.type = 'text';
+      }
+    }
+
+    function cancelLogin() {
+      state.loginStep = null;
+      state.pendingUser = '';
+      setForceReply(null);
+      addBotMsg({
+        html: state.lang === 'es'
+          ? '👌 Login cancelado. Puedes seguir usando JellyBot normalmente.'
+          : '👌 Login cancelled. You can keep using JellyBot normally.'
+      });
+    }
+
+    function showWelcome() {
+      const es = state.lang === 'es';
+      addBotMsg({
+        html: es
+          ? `👋 <strong>¡Hola! Soy JellyBot</strong>, tu asistente cinéfilo para Jellyfin.<br><br>Puedes buscar películas o series por nombre o trama, pedir contenido nuevo con un toque y seguir tus descargas en vivo.<br><br>Prueba los botones de la izquierda o escribe abajo 👇`
+          : `👋 <strong>Hi! I'm JellyBot</strong>, your AI cinema assistant for Jellyfin.<br><br>Search movies or TV shows by title or vague plot, request new content in one tap, and track downloads live.<br><br>Try any scenario on the left or type below 👇`,
+        buttons: [
+          [
+            { label: es ? '🔐 Iniciar sesión con Jellyfin' : '🔐 Sign in with Jellyfin', onClick: () => startGuidedLogin() }
+          ],
+          [
+            { label: es ? '🎬 Buscar Matrix' : '🎬 Search Matrix', onClick: () => runScenario('search_movie') },
+            { label: '📥 /requests', onClick: () => runScenario('requests') }
+          ]
+        ]
+      });
+    }
+
+    function startGuidedLogin() {
+      const es = state.lang === 'es';
+      state.loginStep = 'user';
+      state.pendingUser = '';
+      setForceReply(es ? 'Paso 1/2 · Escribe tu usuario de Jellyfin (sin espacios)' : 'Step 1/2 · Enter your Jellyfin username (no spaces)');
+      addBotMsg({
+        html: es
+          ? `🔐 <strong>Paso 1 de 2 — Usuario de Jellyfin</strong><br><br>Escribe tu <strong>nombre de usuario</strong> exacto de Jellyfin (sin espacios) o usa el botón de ejemplo:<br><br><em>Escribe <code>/cancelar</code> en cualquier momento para salir.</em>`
+          : `🔐 <strong>Step 1 of 2 — Jellyfin Username</strong><br><br>Reply with your exact Jellyfin <strong>username</strong> (no spaces), or tap the sample button below:<br><br><em>Type <code>/cancelar</code> anytime to exit.</em>`,
+        buttons: [
+          [{ label: '👤 alex_demo', once: true, onClick: () => processUserInput('alex_demo') }],
+          [{ label: es ? '❌ Cancelar' : '❌ Cancel', once: true, onClick: () => cancelLogin() }]
+        ]
+      });
+    }
+
+    function showMovieCard(key) {
+      const item = CATALOG[key];
+      const es = state.lang === 'es';
+      const title = item.title[state.lang];
+      const syn = item.synopsis[state.lang];
+      const quotaLine = state.role === 'admin'
+        ? (es ? '...consultas ilimitadas ∞' : '...unlimited AI queries ∞')
+        : (es ? '...9/10 consultas IA disponibles hoy' : '...9/10 AI queries remaining today');
+
+      if (item.available) {
+        addBotMsg({
+          poster: { title, year: item.year, gradient: item.gradient, badge: item.badge },
+          html: `
+            🎬 <strong>${title}</strong> (${item.year})
+            <div class="tg-quote">${syn}</div>
+            ✅ ${es ? '<strong>¡Ya disponible en Jellyfin!</strong> Puedes verla ahora mismo.' : '<strong>Already available on Jellyfin!</strong> Ready to stream.'}
+            <div class="quota-foot">${quotaLine}</div>
+          `,
+          buttons: [[{ label: es ? '🎬 Ver tráiler' : '🎬 Watch trailer', url: item.trailer }]]
+        });
+        return;
+      }
+
+      if (item.type === 'tv') {
+        addBotMsg({
+          poster: { title, year: item.year, gradient: item.gradient, badge: item.badge },
+          html: `
+            📺 <strong>${title}</strong> (${item.year})
+            <div class="tg-quote">${syn}</div>
+            ❌ ${es
+              ? 'Actualmente no se encuentra disponible en el servidor, sin embargo puedes pedir una temporada 😎'
+              : 'Currently unavailable on the server, however you can request a season 😎'}
+            <div class="quota-foot">${quotaLine}</div>
+          `,
+          buttons: [
+            item.seasons.map(s => ({
+              label: es ? `✅ Pedir T${s}` : `✅ Request S${s}`,
+              once: true,
+              onClick: () => createRequest(`${title} (${es ? 'T' : 'S'}${s})`, item.year, 'tv')
+            })),
+            [
+              { label: es ? '🚫 No, gracias' : '🚫 No, thanks', once: true, onClick: () => addBotMsg({ html: es ? '👍 ¡Sin problema! Avísame si buscas otro título.' : '👍 No problem! Let me know if you want another title.' }) },
+              { label: es ? '🎬 Ver tráiler' : '🎬 Watch trailer', url: item.trailer }
+            ]
+          ]
+        });
+        return;
+      }
+
+      addBotMsg({
+        poster: { title, year: item.year, gradient: item.gradient, badge: item.badge },
+        html: `
+          🎬 <strong>${title}</strong> (${item.year})
+          <div class="tg-quote">${syn}</div>
+          ❌ ${es
+            ? 'Actualmente no se encuentra disponible en el servidor, sin embargo puedes pedirla 😎'
+            : 'Currently unavailable on the server, however you can request it 😎'}
+          <div class="quota-foot">${quotaLine}</div>
+        `,
+        buttons: [
+          [
+            { label: es ? '✅ Solicitar' : '✅ Request', once: true, onClick: () => createRequest(title, item.year, 'movie') },
+            { label: es ? '🚫 No, gracias' : '🚫 No, thanks', once: true, onClick: () => addBotMsg({ html: es ? '👍 ¡Listo! Seguimos cuando quieras.' : '👍 Got it! Ask anytime.' }) }
+          ],
+          [{ label: es ? '🎬 Ver tráiler' : '🎬 Watch trailer', url: item.trailer }]
+        ]
+      });
+    }
+
+    function createRequest(title, year, type) {
+      const es = state.lang === 'es';
+      const id = Math.floor(200 + Math.random() * 700);
+      const isAdmin = state.role === 'admin';
+      const user = isAdmin ? 'admin_demo' : state.username;
+      state.requests.unshift({
+        id, title, year, type, user,
+        status: isAdmin ? 'searching' : 'pending',
+        keepForever: isAdmin
+      });
+      updateSidebarState();
+
+      if (isAdmin) {
+        addBotMsg({
+          html: es
+            ? `✅ <strong>Solicitud aprobada automáticamente</strong> (#${id})<br>🎬 <strong>${title}</strong> enviada a ${type === 'tv' ? 'Sonarr' : 'Radarr'}.<br><em>Usa <code>/requests</code> para seguir el progreso en vivo.</em>`
+            : `✅ <strong>Request auto-approved</strong> (#${id})<br>🎬 <strong>${title}</strong> sent to ${type === 'tv' ? 'Sonarr' : 'Radarr'}.<br><em>Use <code>/requests</code> to track live progress.</em>`
+        });
+      } else {
+        addBotMsg({
+          html: es
+            ? `📬 <strong>Solicitud enviada para aprobación</strong> (#${id})<br>🎬 <strong>${title}</strong><br>⏳ Vigencia estimada al estar disponible: <strong>${type === 'tv' ? '7 días' : '3 días'}</strong>.<br><em>El administrador recibió notificación con botones ✅ Aprobar / ❌ Rechazar.</em>`
+            : `📬 <strong>Request submitted for approval</strong> (#${id})<br>🎬 <strong>${title}</strong><br>⏳ Guest retention once available: <strong>${type === 'tv' ? '7 days' : '3 days'}</strong>.<br><em>Admin notified with ✅ Approve / ❌ Reject buttons.</em>`,
+          buttons: [
+            [{ label: es ? '🛡️ Simular aprobación del Admin' : '🛡️ Simulate Admin Approval', once: true, onClick: () => {
+              const r = state.requests.find(x => x.id === id);
+              if (r) r.status = 'searching';
+              addBotMsg({
+                html: es
+                  ? `🎉 <strong>¡Tu solicitud fue aprobada!</strong><br>🎬 <strong>${title}</strong> ya se está buscando en ${type === 'tv' ? 'Sonarr' : 'Radarr'}. Te avisaré apenas esté lista en Jellyfin.`
+                  : `🎉 <strong>Your request was approved!</strong><br>🎬 <strong>${title}</strong> is now being searched in ${type === 'tv' ? 'Sonarr' : 'Radarr'}. I'll ping you once it lands in Jellyfin.`
+              });
+            }}]
+          ]
+        });
+      }
+    }
+
+    function showRequests() {
+      const es = state.lang === 'es';
+      const isAdmin = state.role === 'admin';
+      const list = isAdmin ? state.requests : state.requests.filter(r => r.user === state.username);
+
+      const lines = list.map(r => {
+        const icon = r.type === 'tv' ? '📺' : '🎬';
+        const owner = isAdmin ? ` <em>(${r.user})</em>` : '';
+        let st = '';
+        if (r.status === 'downloading') {
+          st = es
+            ? `⬇️ descargando (<strong>${state.downloadPct}%</strong> · ~${state.downloadEta} min)`
+            : `⬇️ downloading (<strong>${state.downloadPct}%</strong> · ~${state.downloadEta} min)`;
+        } else if (r.status === 'available') {
+          st = r.keepForever
+            ? (es ? '✅ disponible 📌 <em>conservada</em>' : '✅ available 📌 <em>kept</em>')
+            : (es ? `✅ disponible · vence en <strong>${r.expires}</strong>` : `✅ available · expires in <strong>${r.expires}</strong>`);
+        } else if (r.status === 'in_theaters') {
+          st = es ? '🎟️ en cines (esperando versión digital)' : '🎟️ in theaters (waiting for digital release)';
+        } else if (r.status === 'pending') {
+          st = es ? '⏳ pendiente de aprobación' : '⏳ pending approval';
+        } else {
+          st = es ? '🔎 buscando descarga...' : '🔎 searching release...';
+        }
+        return `• ${icon} <strong>${r.title}</strong>${owner}<br>&nbsp;&nbsp;${st}`;
+      }).join('<br><br>');
+
+      const btns = [];
+      const expReq = list.find(r => r.status === 'available' && !r.keepForever);
+      if (isAdmin && expReq) {
+        btns.push([{
+          label: es ? `📌 Conservar "${expReq.title}"` : `📌 Keep "${expReq.title}"`,
+          once: true,
+          onClick: () => {
+            expReq.keepForever = true;
+            addBotMsg({
+              html: es
+                ? `📌 <strong>${expReq.title}</strong> marcada como permanente. No caducará automáticamente.`
+                : `📌 <strong>${expReq.title}</strong> pinned permanently. Auto-expiration disabled.`
+            });
+          }
+        }]);
+      }
+
+      addBotMsg({
+        html: `📥 <strong>${isAdmin ? (es ? 'Solicitudes activas (Todos — en vivo)' : 'Active Requests (All — Live)') : (es ? 'Tus solicitudes activas (en vivo)' : 'Your Active Requests (Live)')}</strong><br><br>${lines}`,
+        buttons: btns
+      });
+    }
+
+    function showRecycleProgram() {
+      const es = state.lang === 'es';
+      const tier = getTier(state.points);
+      addBotMsg({
+        html: es
+          ? `♻️ <strong>Programa de Reciclaje de JellyBot</strong><br><br>No tenemos un programa de puntos tradicional, pero sí premiamos a quienes ayudan a liberar espacio en el servidor cuando terminan de ver sus solicitudes:<br><br>• 🎬 Película reciclada antes de vencer: <strong>+1 pt</strong><br>• 📺 Temporada reciclada antes de vencer: <strong>+2 pts</strong><br>• ⏳ Solicitud vencida sin reciclar: <strong>-1 pt</strong><br><br><strong>Niveles de cuota automática en Seerr:</strong><br>• 🌱 <strong>Base</strong> (0–4 pts): 1 peli/7d · 1 temp/7d<br>• 🥈 <strong>Plata</strong> (5–9 pts): 2 pelis/7d · 1 temp/7d<br>• 🥇 <strong>Oro</strong> (10 pts): 3 pelis/7d · 2 temps/10d<br><br>📊 Tu estado actual: <strong>${tier.icon} ${tier.name} (${state.points}/10 pts)</strong>`
+          : `♻️ <strong>JellyBot Recycling Program</strong><br><br>Help keep disk space healthy by releasing movies or TV seasons once you finish watching them, and automatically unlock higher Seerr quotas:<br><br>• 🎬 Movie recycled early: <strong>+1 pt</strong><br>• 📺 TV season recycled early: <strong>+2 pts</strong><br>• ⏳ Expired without recycling: <strong>-1 pt</strong><br><br><strong>Automatic Seerr Quota Tiers:</strong><br>• 🌱 <strong>Base</strong> (0–4 pts): 1 movie/7d · 1 season/7d<br>• 🥈 <strong>Silver</strong> (5–9 pts): 2 movies/7d · 1 season/7d<br>• 🥇 <strong>Gold</strong> (10 pts): 3 movies/7d · 2 seasons/10d<br><br>📊 Your status: <strong>${tier.icon} ${tier.name} (${state.points}/10 pts)</strong>`,
+        buttons: state.recycledSeverance ? [] : [[
+          { label: es ? '🍿 Simular aviso "Ya la viste"' : '🍿 Simulate "Finished Watching" Prompt', once: true, onClick: () => showWatchedPrompt() }
+        ]]
+      });
+    }
+
+    function showWatchedPrompt() {
+      const es = state.lang === 'es';
+      addBotMsg({
+        html: es
+          ? `🍿 <strong>¡Parece que ya terminaste de ver Severance (T2)!</strong><br><br>¿Ya podemos liberar ese espacio del servidor? Si reciclas antes de su vencimiento recibes <strong>+2 pts</strong> para subir tu cuota semanal ♻️`
+          : `🍿 <strong>Looks like you finished watching Severance (S2)!</strong><br><br>Can we free up that disk space early? Recycling before expiry awards <strong>+2 pts</strong> toward higher Seerr quotas ♻️`,
+        buttons: [[
+          { label: es ? '♻️ Sí, liberar espacio (+2 pts)' : '♻️ Free up space (+2 pts)', once: true, onClick: () => applyRecycleBonus() },
+          { label: es ? '⏳ Conservar hasta vencer' : '⏳ Keep until expiry', once: true, onClick: () => addBotMsg({ html: es ? '👌 Sin problema, se mantiene hasta su fecha de vencimiento original.' : '👌 No problem, keeping it until its original expiry date.' }) }
+        ]]
+      });
+    }
+
+    function applyRecycleBonus() {
+      const es = state.lang === 'es';
+      const oldTier = getTier(state.points);
+      state.points = Math.min(10, state.points + 2);
+      state.recycledSeverance = true;
+      state.requests = state.requests.filter(r => r.id !== 102);
+      const newTier = getTier(state.points);
+      updateSidebarState();
+
+      const upgraded = oldTier.key !== newTier.key;
+      addBotMsg({
+        html: es
+          ? `♻️ <strong>¡Gracias por reciclar espacio!</strong><br>Se eliminó <strong>Severance (T2)</strong> de forma segura (verificando antes que ningún otro usuario la compartiera) y sumaste <strong>+2 pts</strong> (${state.points}/10).` +
+            (upgraded ? `<br><br>🎉 <strong>¡Subiste a nivel ${newTier.icon} ${newTier.name}!</strong><br>Tu cuota en Seerr se actualizó automáticamente a <strong>${newTier.movies} películas cada ${newTier.mDays} días</strong>.` : '')
+          : `♻️ <strong>Thanks for recycling disk space!</strong><br><strong>Severance (S2)</strong> was safely removed (after checking no other active guest shared it) and you earned <strong>+2 pts</strong> (${state.points}/10).` +
+            (upgraded ? `<br><br>🎉 <strong>Tier Upgraded: ${newTier.icon} ${newTier.name}!</strong><br>Your Seerr quota automatically updated to <strong>${newTier.movies} movies every ${newTier.mDays} days</strong>.` : '')
+      });
+    }
+
+    function showProfile() {
+      const es = state.lang === 'es';
+      const isAdmin = state.role === 'admin';
+      const tier = getTier(state.points);
+
+      if (isAdmin) {
+        addBotMsg({
+          html: es
+            ? `👤 <strong>Tu perfil en JellyBot</strong><br><br>🎬 Cuenta Jellyfin: <code>admin_demo</code><br>✅ Acceso: Activo (Admin)<br>∞ Consultas con IA: <strong>ilimitadas</strong><br><br>📥 <strong>Cuotas Seerr:</strong><br>• 🎬 Películas: <strong>ilimitadas</strong><br>• 📺 Temporadas: <strong>ilimitadas</strong><br><br>🎯 <strong>Gustos guardados:</strong><br><em>Ciencia ficción reciente, thrillers distópicos, animación y sagas épicas.</em>`
+            : `👤 <strong>Your JellyBot Profile</strong><br><br>🎬 Jellyfin account: <code>admin_demo</code><br>✅ Access: Active (Admin)<br>∞ AI queries: <strong>unlimited</strong><br><br>📥 <strong>Seerr Quotas:</strong><br>• 🎬 Movies: <strong>unlimited</strong><br>• 📺 TV Seasons: <strong>unlimited</strong><br><br>🎯 <strong>Watch profile:</strong><br><em>Modern sci-fi, dystopian thrillers, animation, and epic franchises.</em>`
+        });
+      } else {
+        addBotMsg({
+          html: es
+            ? `👤 <strong>Tu perfil en JellyBot</strong><br><br>🎬 Cuenta Jellyfin: <code>${state.username}</code><br>✅ Acceso: Activo<br>💬 Consultas IA hoy: <strong>9/10</strong><br>♻️ Reciclaje: <strong>${tier.icon} ${tier.name} (${state.points}/10 pts)</strong><br><br>📥 <strong>Solicitudes disponibles (Seerr):</strong><br>• 🎬 Películas: <strong>${tier.movies} cada ${tier.mDays} días</strong><br>• 📺 Temporadas: <strong>${tier.tv} cada ${tier.tDays} días</strong><br><br>🎯 <strong>Gustos guardados:</strong><br><em>Sci-fi, misterio psicológico (Severance, Silo) y ciencia ficción clásica.</em>`
+            : `👤 <strong>Your JellyBot Profile</strong><br><br>🎬 Jellyfin account: <code>${state.username}</code><br>✅ Access: Active<br>💬 AI queries today: <strong>9/10</strong><br>♻️ Recycling: <strong>${tier.icon} ${tier.name} (${state.points}/10 pts)</strong><br><br>📥 <strong>Seerr Request Quotas:</strong><br>• 🎬 Movies: <strong>${tier.movies} per ${tier.mDays} days</strong><br>• 📺 TV Seasons: <strong>${tier.tv} per ${tier.tDays} days</strong><br><br>🎯 <strong>Watch profile:</strong><br><em>Sci-fi, psychological mystery (Severance, Silo), and classic cyberpunk.</em>`
+        });
+      }
+    }
+
+    function showStatus() {
+      const es = state.lang === 'es';
+      const isAdmin = state.role === 'admin';
+      if (isAdmin) {
+        addBotMsg({
+          html: es
+            ? `🖥️ <strong>Estado del Servidor (Vista Admin)</strong><br><br>🟢 <strong>Jellyfin</strong> — En línea (28 ms)<br>🟢 <strong>Seerr</strong> — En línea (34 ms)<br>🟢 <strong>Radarr</strong> — En línea (41 ms)<br>🟢 <strong>Sonarr</strong> — En línea (39 ms)<br>🟢 <strong>Prowlarr</strong> — En línea (22 ms)<br>🟢 <strong>qBittorrent</strong> — En línea (19 ms · 1 descarga activa)<br><br><em>Los invitados solo ven el estado de Jellyfin. Cambia el rol arriba para compararlo.</em>`
+            : `🖥️ <strong>Server Health Status (Admin View)</strong><br><br>🟢 <strong>Jellyfin</strong> — Online (28 ms)<br>🟢 <strong>Seerr</strong> — Online (34 ms)<br>🟢 <strong>Radarr</strong> — Online (41 ms)<br>🟢 <strong>Sonarr</strong> — Online (39 ms)<br>🟢 <strong>Prowlarr</strong> — Online (22 ms)<br>🟢 <strong>qBittorrent</strong> — Online (19 ms · 1 active download)<br><br><em>Guests only see Jellyfin status. Toggle the role switch above to compare.</em>`
+        });
+      } else {
+        addBotMsg({
+          html: es
+            ? `🖥️ <strong>Estado del Servidor</strong><br><br>🟢 <strong>Jellyfin</strong> — En línea y listo para reproducir.<br><br><em>💡 Tip: cambia el botón superior a <strong>🛡️ Admin</strong> y corre <code>/status</code> de nuevo para ver los 6 servicios del stack.</em>`
+            : `🖥️ <strong>Server Status</strong><br><br>🟢 <strong>Jellyfin</strong> — Online and ready to stream.<br><br><em>💡 Tip: switch the top toggle to <strong>🛡️ Admin</strong> and run <code>/status</code> again to see full 6-service stack health.</em>`
+        });
+      }
+    }
+
+    function showTriviaAndPlot() {
+      const es = state.lang === 'es';
+      addBotMsg({
+        html: es
+          ? `🎞️ <strong>Dato cinéfilo de hoy</strong><br>En 1937 se estrenó <em>Blancanieves y los siete enanitos</em>, el primer largometraje animado tradicional en technicolor de la historia del cine. <em>(Verificado con Wikipedia On This Day — enviado 1 vez al día entre 6:00 y 23:00).</em>`
+          : `🎞️ <strong>Today's Cinema Trivia</strong><br>On this day in 1937, <em>Snow White and the Seven Dwarfs</em> premiered as cinema's first full-length cel-animated feature in Technicolor. <em>(Verified via Wikipedia On This Day — delivered once per day during daytime hours).</em>`
+      });
+      setTimeout(() => {
+        addUserMsg(es ? '¿Cómo se llama la peli del robot que limpia basura en la Tierra?' : 'What is that movie about a little robot cleaning up trash on Earth?');
+        setTimeout(() => showMovieCard('walle'), 280);
+      }, 380);
+    }
+
+    function runScenario(name) {
+      if (state.loginStep) { state.loginStep = null; setForceReply(null); }
+      const es = state.lang === 'es';
+      if (name === 'login') {
+        addUserMsg('/start');
+        setTimeout(() => startGuidedLogin(), 180);
+      } else if (name === 'search_movie') {
+        addUserMsg(es ? 'Matrix recargado' : 'The Matrix Reloaded');
+        setTimeout(() => showMovieCard('matrix'), 220);
+      } else if (name === 'search_tv') {
+        addUserMsg('Silo');
+        setTimeout(() => showMovieCard('silo'), 220);
+      } else if (name === 'requests') {
+        addUserMsg('/requests');
+        setTimeout(() => showRequests(), 180);
+      } else if (name === 'recycle_prompt') {
+        addUserMsg('/reciclaje');
+        setTimeout(() => showRecycleProgram(), 180);
+      } else if (name === 'perfil') {
+        addUserMsg('/perfil');
+        setTimeout(() => showProfile(), 180);
+      } else if (name === 'status') {
+        addUserMsg('/status');
+        setTimeout(() => showStatus(), 180);
+      } else if (name === 'trivia') {
+        showTriviaAndPlot();
+      }
+    }
+
+    function processUserInput(raw) {
+      const text = raw.trim();
+      if (!text) return;
+      const lower = text.toLowerCase();
+      const es = state.lang === 'es';
+
+      if (lower === '/cancelar' || lower === '/cancel') {
+        addUserMsg(text);
+        cancelLogin();
+        return;
+      }
+
+      // Guided 2-step login state machine
+      if (state.loginStep === 'user') {
+        addUserMsg(text);
+        if (text.includes(' ')) {
+          addBotMsg({
+            html: es
+              ? '⚠️ El nombre de usuario de Jellyfin no lleva espacios. Escribe solo tu usuario o pulsa <code>/cancelar</code>.'
+              : '⚠️ Jellyfin usernames cannot contain spaces. Enter only your username or type <code>/cancelar</code>.'
+          });
+          return;
+        }
+        state.pendingUser = text;
+        state.loginStep = 'pass';
+        setForceReply(es ? `Paso 2/2 · Contraseña de ${text} (se borrará al instante)` : `Step 2/2 · Password for ${text} (deleted immediately)`);
+        addBotMsg({
+          html: es
+            ? `🔑 <strong>Paso 2 de 2 — Contraseña</strong><br><br>Ahora escribe la contraseña para <code>${escapeHtml(text)}</code>.<br>🛡️ <em>Tu mensaje se borrará al instante y nunca se guarda en ninguna tabla.</em>`
+            : `🔑 <strong>Step 2 of 2 — Password</strong><br><br>Now enter the password for <code>${escapeHtml(text)}</code>.<br>🛡️ <em>Your message is deleted instantly and never stored in any table.</em>`,
+          buttons: [[{ label: es ? '🔑 Probar contraseña demo' : '🔑 Send demo password', once: true, onClick: () => processUserInput('••••••••••••') }]]
+        });
+        return;
+      }
+
+      if (state.loginStep === 'pass') {
+        const pwRow = addUserMsg('••••••••••••');
+        const user = state.pendingUser;
+        state.loginStep = null;
+        state.pendingUser = '';
+        state.username = user;
+        setForceReply(null);
+        updateSidebarState();
+
+        // Visually delete password bubble to demonstrate privacy behavior
+        setTimeout(() => {
+          pwRow.remove();
+          addSystemPill(es ? '🛡️ Mensaje con contraseña borrado al instante por seguridad' : '🛡️ Password message deleted immediately for privacy');
+          addBotMsg({
+            html: es
+              ? `✅ <strong>¡Sesión iniciada correctamente!</strong><br>Tu cuenta de Jellyfin (<code>${escapeHtml(user)}</code>) quedó vinculada con Seerr.<br><br>Ya puedes buscar películas o consultar <code>/perfil</code> y <code>/requests</code>.`
+              : `✅ <strong>Signed in successfully!</strong><br>Your Jellyfin account (<code>${escapeHtml(user)}</code>) is now linked with Seerr.<br><br>You can now search movies or check <code>/perfil</code> and <code>/requests</code>.`
+          });
+        }, 420);
+        return;
+      }
+
+      // Normal commands & queries
+      addUserMsg(text);
+
+      if (lower.startsWith('/start') || lower.startsWith('/login')) {
+        setTimeout(() => startGuidedLogin(), 180);
+      } else if (lower.startsWith('/req')) {
+        setTimeout(() => showRequests(), 180);
+      } else if (lower.startsWith('/rec') || lower.includes('recompensa') || lower.includes('reward') || lower.includes('recicl')) {
+        setTimeout(() => showRecycleProgram(), 180);
+      } else if (lower.startsWith('/perf') || lower.startsWith('/prof')) {
+        setTimeout(() => showProfile(), 180);
+      } else if (lower.startsWith('/stat')) {
+        setTimeout(() => showStatus(), 180);
+      } else if (lower.includes('matrix') || lower.includes('neo')) {
+        setTimeout(() => showMovieCard('matrix'), 220);
+      } else if (lower.includes('silo') || lower.includes('serie') || lower.includes('show')) {
+        setTimeout(() => showMovieCard('silo'), 220);
+      } else if (lower.includes('wall') || lower.includes('robot') || lower.includes('trash') || lower.includes('basura')) {
+        setTimeout(() => showMovieCard('walle'), 220);
+      } else {
+        setTimeout(() => {
+          addBotMsg({
+            html: es
+              ? `🤖 En este demo simulado puedes probar títulos como <strong>Matrix recargado</strong>, <strong>Silo</strong>, <em>"robot que limpia basura"</em>, o comandos como <code>/requests</code>, <code>/reciclaje</code>, <code>/perfil</code> y <code>/status</code>.`
+              : `🤖 In this offline demo, try titles like <strong>The Matrix Reloaded</strong>, <strong>Silo</strong>, <em>"robot cleaning trash"</em>, or commands like <code>/requests</code>, <code>/reciclaje</code>, <code>/perfil</code>, and <code>/status</code>.`
+          });
+        }, 200);
+      }
+    }
+
+    function handleUserSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const val = input.value;
+      input.value = '';
+      processUserInput(val);
+    }
+
+    function setLang(l) {
+      state.lang = l;
+      updateSidebarState();
+      resetChat();
+    }
+
+    function setRole(r) {
+      state.role = r;
+      updateSidebarState();
+      addSystemPill(
+        state.lang === 'es'
+          ? `🔄 Vista cambiada a: ${r === 'admin' ? '🛡️ Administrador' : '👤 Invitado'}`
+          : `🔄 Switched view to: ${r === 'admin' ? '🛡️ Admin' : '👤 Guest'}`
+      );
+    }
+
+    function resetChat() {
+      state.loginStep = null;
+      state.pendingUser = '';
+      setForceReply(null);
+      document.getElementById('chatMessages').innerHTML = '';
+      showWelcome();
+    }
+
+    // Subtle live download ticker
+    setInterval(() => {
+      if (state.downloadPct < 98) {
+        state.downloadPct += 1;
+        state.downloadEta = Math.max(1, Math.round((100 - state.downloadPct) / 3.2));
+      } else {
+        state.downloadPct = 64;
+        state.downloadEta = 11;
+      }
+    }, 3500);
+
+    updateSidebarState();
+    showWelcome();
+  </script>
+</body>
+</html>

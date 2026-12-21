@@ -15,6 +15,10 @@
   </p>
 
   <p>
+    <a href="https://jonathancr29.github.io/jellybot/"><img src="https://img.shields.io/badge/🚀%20Live%20Demo-Try%20Interactive%20Simulator-8B5CF6?style=for-the-badge" alt="Try Interactive Demo" /></a>
+  </p>
+
+  <p>
     <img src="https://img.shields.io/badge/n8n-22%20Modular%20Workflows-EA4B71?style=flat-square" alt="n8n" />
     <img src="https://img.shields.io/badge/Telegram-Bot%20API-26A5E4?style=flat-square" alt="Telegram" />
     <img src="https://img.shields.io/badge/AI-Gemini%20Flash%20Lite-4285F4?style=flat-square" alt="Gemini" />
@@ -33,6 +37,39 @@
 Managing a private home media server for family and friends usually means sharing multiple web apps, answering *"is this movie on the server?"* messages, approving requests, and manually cleaning up disk space.
 
 **JellyBot** brings the entire experience into a single Telegram chat — while keeping AI token usage minimal by routing quick commands through deterministic zero-token flows and using an LLM only for natural-language discovery, plot searches, and personalized recommendations.
+
+---
+
+## Preview & Interactive Demo
+
+> **[🚀 Launch the Interactive Browser Demo](https://jonathancr29.github.io/jellybot/)** — click through 2-step guided login, AI movie/TV search, live `/requests`, recycling tier upgrades (`🌱 Base → 🥈 Silver`), and Guest vs Admin views right in your browser (mock data, zero setup).
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/preview-search.png" alt="AI Search and One-Tap Request" width="320" /><br />
+      <strong>AI Search &amp; One-Tap Request</strong><br />
+      <sub>Poster card, synopsis, trailer link &amp; availability check</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/preview-requests.png" alt="Live Requests Queue and ETA" width="320" /><br />
+      <strong>Live Download Tracking (<code>/requests</code>)</strong><br />
+      <sub>Real % + ETA from Radarr/Sonarr/qBittorrent &amp; expiry dates</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/preview-recycle.png" alt="Tiered Recycling Program" width="320" /><br />
+      <strong>Recycling Rewards (<code>/reciclaje</code>)</strong><br />
+      <sub>Post-watch cleanup prompts &amp; automatic Seerr quota upgrades</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/preview-status.png" alt="Server Health and User Profile" width="320" /><br />
+      <strong>Server Health &amp; Profiles (<code>/status</code> · <code>/perfil</code>)</strong><br />
+      <sub>6-service admin health check &amp; user quotas/watch tastes</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -59,6 +96,64 @@ Managing a private home media server for family and friends usually means sharin
 ## Architecture Overview
 
 JellyBot v2.1 consists of **22 modular n8n workflows** (`506` nodes total) backed by **5 n8n Data Tables**:
+
+```mermaid
+flowchart LR
+    subgraph Users["Telegram Clients"]
+        TG_G["Guests & Family"]
+        TG_A["Admin"]
+    end
+
+    subgraph N8N["n8n Self-Hosted (22 Modular Workflows)"]
+        ORCH["JellyBot v2.1\nOrchestrator & 18-Route Button Router"]
+        FAST["0-Token Commands\n/start, /login, /requests, /reciclaje, /perfil, /status"]
+        ADMIN["Handle Admin Commands v2.1\n9 Admin Routes"]
+        AGENT["Gemini AI Agent\nNatural-Language Discovery & Recommendations"]
+        HOOKS["Webhooks (X-Webhook-Secret)\nJellyfin Item Added & Seerr Events"]
+        CRONS["5 Scheduled Crons\nWatched Cleanup, Expiry, Sync, Profiles, Trivia"]
+        DB[("5 n8n Data Tables\nusers · requests · reports · trivia · ops")]
+    end
+
+    subgraph External["AI & Metadata"]
+        GEMINI["Google Gemini"]
+        TMDB["TMDB API"]
+        WIKI["Wikipedia On This Day"]
+    end
+
+    subgraph Media["Self-Hosted Media Stack"]
+        JF["Jellyfin"]
+        SEERR["Seerr (Jellyseerr/Overseerr)"]
+        ARR["Radarr & Sonarr"]
+        QBIT["Prowlarr & qBittorrent"]
+    end
+
+    TG_G <--> ORCH
+    TG_A <--> ORCH
+    ORCH --> FAST
+    ORCH --> ADMIN
+    ORCH --> AGENT
+    ORCH <--> DB
+    FAST <--> DB
+    ADMIN <--> DB
+    HOOKS --> DB
+    CRONS <--> DB
+
+    AGENT <--> GEMINI
+    AGENT <--> TMDB
+    AGENT <--> JF
+    CRONS --> WIKI
+
+    FAST <--> SEERR
+    FAST <--> ARR
+    FAST <--> QBIT
+    ADMIN <--> SEERR
+    ADMIN <--> ARR
+    JF -->|"Webhook Events"| HOOKS
+    SEERR -->|"Webhook Events"| HOOKS
+    CRONS <--> JF
+    CRONS <--> ARR
+    CRONS <--> SEERR
+```
 
 | Category | Workflows | Purpose |
 |---|---|---|
