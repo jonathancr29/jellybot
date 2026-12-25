@@ -79,7 +79,7 @@
                       "parameters":  {
                                          "mode":  "runOnceForAllItems",
                                          "language":  "javaScript",
-                                         "jsCode":  "let dryRun = false;\ntry {\n  if ($(\u0027When Executed by Another Workflow\u0027).isExecuted) {\n    dryRun = Boolean($(\u0027When Executed by Another Workflow\u0027).first()?.json?.dryRun);\n  }\n} catch (e) {}\n\nconst rows = $(\u0027Load All Requests\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst activeStatuses = [\u0027available\u0027, \u0027tracking\u0027, \u0027approved\u0027];\nconst activeRows = rows.filter((r) =\u003e\n  activeStatuses.includes(String(r.status || \u0027\u0027).toLowerCase()) \u0026\u0026 !Boolean(r.recycledByUser)\n);\n\nreturn [{\n  json: {\n    hasActive: activeRows.length \u003e 0,\n    dryRun,\n    checkedCount: activeRows.length,\n    activeRows,\n  },\n}];"
+                                         "jsCode":  "let dryRun = false;\ntry {\n  if ($(\u0027When Executed by Another Workflow\u0027).isExecuted) {\n    dryRun = Boolean($(\u0027When Executed by Another Workflow\u0027).first()?.json?.dryRun);\n  }\n} catch (e) {}\n\nconst rows = $(\u0027Load All Requests\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst activeStatuses = [\u0027available\u0027, \u0027tracking\u0027, \u0027approved\u0027, \u0027pending\u0027, \u0027pending_approval\u0027];\nconst activeRows = rows.filter((r) =\u003e\n  activeStatuses.includes(String(r.status || \u0027\u0027).toLowerCase()) \u0026\u0026 !Boolean(r.recycledByUser)\n);\n\nreturn [{\n  json: {\n    hasActive: activeRows.length \u003e 0,\n    dryRun,\n    checkedCount: activeRows.length,\n    activeRows,\n  },\n}];"
                                      }
                   },
                   {
@@ -254,7 +254,7 @@
                       "parameters":  {
                                          "mode":  "runOnceForAllItems",
                                          "language":  "javaScript",
-                                         "jsCode":  "function catalog(pages){\nconst total=pages[0]?.body?.TotalRecordCount;\nconst items=[],seen=new Set();\nif(!Number.isSafeInteger(total)||total\u003c1)return null;\nfor(const page of pages){\nconst b=page.body;\nif(page.error||page.statusCode!==200||b?.TotalRecordCount!==total||!Array.isArray(b.Items)||!b.Items.length|| (b.StartIndex!=null\u0026\u0026b.StartIndex!==items.length))return null;\nfor(const it of b.Items){\nif(!it?.Id||seen.has(it.Id)||![\u0027Movie\u0027,\u0027Series\u0027].includes(it.Type)||!it.Name)return null;\nseen.add(it.Id);items.push(it);\n}}\nreturn items.length===total?items:null;\n}\n// Reconcilia jellybot_requests contra Jellyfin, Radarr y Sonarr de forma conservadora (solo marca removed si el servicio respondió 200 OK)\nconst norm = (s) =\u003e String(s || \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027).replace(/[^a-z0-9]+/g, \u0027 \u0027).trim();\n\nconst state = $(\u0027Filter Active Requests\u0027).first().json;\nconst activeRows = Array.isArray(state.activeRows) ? state.activeRows : [];\nconst dryRun = Boolean(state.dryRun);\n\nconst jfResp = $(\u0027Fetch Jellyfin Catalog\u0027).first()?.json || {};\nconst radResp = $(\u0027Fetch Radarr Movies\u0027).first()?.json || {};\nconst sonResp = $(\u0027Fetch Sonarr Series\u0027).first()?.json || {};\n\nconst jfItems = catalog($(\u0027Fetch Jellyfin Catalog\u0027).all().map(i=\u003ei.json));\nconst jfOk = Array.isArray(jfItems) \u0026\u0026 jfItems.length \u003e 0;\n\nconst radMovies = (!radResp.error \u0026\u0026 Number(radResp.statusCode || 0) === 200 \u0026\u0026 Array.isArray(radResp.body))\n  ? radResp.body\n  : null;\nconst radarrOk = Array.isArray(radMovies);\n\nconst sonSeries = (!sonResp.error \u0026\u0026 Number(sonResp.statusCode || 0) === 200 \u0026\u0026 Array.isArray(sonResp.body))\n  ? sonResp.body\n  : null;\nconst sonarrOk = Array.isArray(sonSeries);\n\nconst jfMovieTmdb = new Set();\nconst jfMovieTitleYear = new Set();\nconst jfSeriesTmdb = new Set();\nconst jfSeriesTitle = new Set();\n\nif (jfOk) {\n  for (const it of jfItems) {\n    const tmdb = String(it?.ProviderIds?.Tmdb || it?.ProviderIds?.tmdb || \u0027\u0027).trim();\n    const tNorm = norm(it?.Name);\n    const yr = String(it?.ProductionYear || \u0027\u0027).trim();\n    if (it.Type === \u0027Movie\u0027) {\n      if (tmdb) jfMovieTmdb.add(tmdb);\n      if (tNorm) jfMovieTitleYear.add(tNorm + \u0027|\u0027 + yr);\n    } else if (it.Type === \u0027Series\u0027) {\n      if (tmdb) jfSeriesTmdb.add(tmdb);\n      if (tNorm) jfSeriesTitle.add(tNorm);\n    }\n  }\n}\n\nconst radarrTmdb = new Map();\nif (radarrOk) {\n  for (const m of radMovies) {\n    if (m \u0026\u0026 m.tmdbId) radarrTmdb.set(String(m.tmdbId), m);\n  }\n}\n\nconst sonarrByTmdb = new Map();\nconst sonarrByTitle = new Map();\nif (sonarrOk) {\n  for (const s of sonSeries) {\n    if (!s) continue;\n    if (s.tmdbId) sonarrByTmdb.set(String(s.tmdbId), s);\n    const tn = norm(s.title);\n    if (tn) sonarrByTitle.set(tn, s);\n  }\n}\n\nconst stale = [];\n\nfor (const r of activeRows) {\n  if(!jfOk || !radarrOk || !sonarrOk || r.keepForever || ![\u0027tv\u0027,\u0027movie\u0027].includes(r.mediaType) || !Number.isSafeInteger(Number(r.tmdbId)) || Number(r.tmdbId)\u003c=0) continue;\n  const st = String(r.status || \u0027\u0027).toLowerCase();\n  const isTv = r.mediaType === \u0027tv\u0027;\n  const tmdb = String(r.tmdbId || \u0027\u0027).trim();\n  const titleNorm = norm(r.title);\n  const yr = String(r.year || \u0027\u0027).trim();\n\n  if (!isTv) {\n    const inJf = jfOk \u0026\u0026 ((tmdb \u0026\u0026 jfMovieTmdb.has(tmdb)) || (titleNorm \u0026\u0026 jfMovieTitleYear.has(titleNorm + \u0027|\u0027 + yr)));\n    const inRadarr = radarrOk \u0026\u0026 tmdb \u0026\u0026 radarrTmdb.has(tmdb);\n\n    if (st === \u0027available\u0027) {\n      if (jfOk \u0026\u0026 !inJf \u0026\u0026 !inRadarr) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Película\u0027),\n          mediaType: \u0027movie\u0027,\n          season: \u0027\u0027,\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: inRadarr ? \u0027ya no está en Jellyfin\u0027 : \u0027borrada de Jellyfin y Radarr\u0027,\n        });\n      }\n    } else if (st === \u0027approved\u0027) {\n      if (radarrOk \u0026\u0026 jfOk \u0026\u0026 !inRadarr \u0026\u0026 !inJf) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Película\u0027),\n          mediaType: \u0027movie\u0027,\n          season: \u0027\u0027,\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027cancelada/borrada en Radarr\u0027,\n        });\n      }\n    }\n  } else {\n    const inJf = jfOk \u0026\u0026 ((tmdb \u0026\u0026 jfSeriesTmdb.has(tmdb)) || (titleNorm \u0026\u0026 jfSeriesTitle.has(titleNorm)));\n    const sObj = sonarrOk ? ((tmdb \u0026\u0026 sonarrByTmdb.get(tmdb)) || (titleNorm \u0026\u0026 sonarrByTitle.get(titleNorm)) || null) : null;\n    const seasonNum = Number(r.season || 0);\n    const sSeason = sObj \u0026\u0026 seasonNum \u003e 0 \u0026\u0026 Array.isArray(sObj.seasons)\n      ? sObj.seasons.find((sn) =\u003e Number(sn.seasonNumber) === seasonNum)\n      : null;\n    const seasonFiles = Number(sSeason?.statistics?.episodeFileCount ?? NaN);\n    const seasonMonitored = sSeason ? Boolean(sSeason.monitored) : Boolean(sObj?.monitored);\n\n    if (st === \u0027available\u0027 || st === \u0027tracking\u0027) {\n      if (jfOk \u0026\u0026 !inJf \u0026\u0026 !sObj) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Serie\u0027),\n          mediaType: \u0027tv\u0027,\n          season: String(r.season || \u0027\u0027),\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027ya no está en Jellyfin\u0027,\n        });\n      } else if (sonarrOk \u0026\u0026 sObj \u0026\u0026 sSeason \u0026\u0026 sSeason.monitored === false \u0026\u0026 seasonFiles === 0 \u0026\u0026 !seasonMonitored) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Serie\u0027),\n          mediaType: \u0027tv\u0027,\n          season: String(r.season || \u0027\u0027),\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027temporada borrada en Sonarr\u0027,\n        });\n      }\n    } else if (st === \u0027approved\u0027) {\n      const missingInSonarr = !sObj || (sSeason \u0026\u0026 !seasonMonitored \u0026\u0026 seasonFiles === 0);\n      if (sonarrOk \u0026\u0026 jfOk \u0026\u0026 missingInSonarr \u0026\u0026 !inJf) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Serie\u0027),\n          mediaType: \u0027tv\u0027,\n          season: String(r.season || \u0027\u0027),\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027cancelada/borrada en Sonarr\u0027,\n        });\n      }\n    }\n  }\n}\n\nconst records=new Map(activeRows.map(r=\u003e[String(r.id),r])); for(const item of stale) item.snapshot=records.get(item.rowId).updatedAt;\nconst meta = {\n  checkedCount: activeRows.length,\n  dryRun,\n  jfOk,\n  radarrOk,\n  sonarrOk,\n  jfCount: jfOk ? jfItems.length : 0,\n  radarrCount: radarrOk ? radMovies.length : 0,\n  sonarrCount: sonarrOk ? sonSeries.length : 0,\n  staleCount: stale.length,\n  staleItems: stale,\n};\n\nif (dryRun || stale.length === 0) {\n  return [{ json: { hasUpdates: false, ...meta } }];\n}\n\nreturn stale.map((item) =\u003e ({\n  json: {\n    hasUpdates: true,\n    ...item,\n    ...meta,\n    staleItems: undefined,\n  },\n}));"
+                                         "jsCode":  "function catalog(pages){\nconst total=pages[0]?.body?.TotalRecordCount;\nconst items=[],seen=new Set();\nif(!Number.isSafeInteger(total)||total\u003c1)return null;\nfor(const page of pages){\nconst b=page.body;\nif(page.error||page.statusCode!==200||b?.TotalRecordCount!==total||!Array.isArray(b.Items)||!b.Items.length|| (b.StartIndex!=null\u0026\u0026b.StartIndex!==items.length))return null;\nfor(const it of b.Items){\nif(!it?.Id||seen.has(it.Id)||![\u0027Movie\u0027,\u0027Series\u0027].includes(it.Type)||!it.Name)return null;\nseen.add(it.Id);items.push(it);\n}}\nreturn items.length===total?items:null;\n}\n// Reconcilia jellybot_requests bidireccionalmente contra Jellyfin, Radarr y Sonarr:\n// 1) Hacia abajo: marca removed lo que desapareció de Jellyfin/Radarr/Sonarr (solo available/tracking/approved)\n// 2) Hacia arriba: promueve a available filas pending_approval/pending/approved cuyo título ya existe en Jellyfin\nconst norm = (s) =\u003e String(s || \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027).replace(/[^a-z0-9]+/g, \u0027 \u0027).trim();\nconst adminChatId = \u0027YOUR_ADMIN_TELEGRAM_CHAT_ID\u0027;\nconst tz = \u0027America/Mexico_City\u0027;\nconst months = [\u0027ene\u0027,\u0027feb\u0027,\u0027mar\u0027,\u0027abr\u0027,\u0027may\u0027,\u0027jun\u0027,\u0027jul\u0027,\u0027ago\u0027,\u0027sep\u0027,\u0027oct\u0027,\u0027nov\u0027,\u0027dic\u0027];\nconst nowLocal = DateTime.now().setZone(tz);\n\nconst state = $(\u0027Filter Active Requests\u0027).first().json;\nconst activeRows = Array.isArray(state.activeRows) ? state.activeRows : [];\nconst allRows = $(\u0027Load All Requests\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst dryRun = Boolean(state.dryRun);\n\nconst radResp = $(\u0027Fetch Radarr Movies\u0027).first()?.json || {};\nconst sonResp = $(\u0027Fetch Sonarr Series\u0027).first()?.json || {};\n\nconst jfItems = catalog($(\u0027Fetch Jellyfin Catalog\u0027).all().map(i=\u003ei.json));\nconst jfOk = Array.isArray(jfItems) \u0026\u0026 jfItems.length \u003e 0;\n\nconst radMovies = (!radResp.error \u0026\u0026 Number(radResp.statusCode || 0) === 200 \u0026\u0026 Array.isArray(radResp.body))\n  ? radResp.body\n  : null;\nconst radarrOk = Array.isArray(radMovies);\n\nconst sonSeries = (!sonResp.error \u0026\u0026 Number(sonResp.statusCode || 0) === 200 \u0026\u0026 Array.isArray(sonResp.body))\n  ? sonResp.body\n  : null;\nconst sonarrOk = Array.isArray(sonSeries);\n\nconst jfMovieTmdb = new Map();\nconst jfMovieTitleYear = new Map();\nconst jfSeriesTmdb = new Map();\nconst jfSeriesTitle = new Map();\n\nif (jfOk) {\n  for (const it of jfItems) {\n    const tmdb = String(it?.ProviderIds?.Tmdb || it?.ProviderIds?.tmdb || \u0027\u0027).trim();\n    const tNorm = norm(it?.Name);\n    const yr = String(it?.ProductionYear || \u0027\u0027).trim();\n    const jfId = String(it?.Id || \u0027\u0027).trim();\n    if (it.Type === \u0027Movie\u0027) {\n      if (tmdb) jfMovieTmdb.set(tmdb, jfId);\n      if (tNorm) jfMovieTitleYear.set(tNorm + \u0027|\u0027 + yr, jfId);\n    } else if (it.Type === \u0027Series\u0027) {\n      if (tmdb) jfSeriesTmdb.set(tmdb, jfId);\n      if (tNorm) jfSeriesTitle.set(tNorm, jfId);\n    }\n  }\n}\n\nconst radarrTmdb = new Map();\nif (radarrOk) {\n  for (const m of radMovies) {\n    if (m \u0026\u0026 m.tmdbId) radarrTmdb.set(String(m.tmdbId), m);\n  }\n}\n\nconst sonarrByTmdb = new Map();\nconst sonarrByTitle = new Map();\nif (sonarrOk) {\n  for (const s of sonSeries) {\n    if (!s) continue;\n    if (s.tmdbId) sonarrByTmdb.set(String(s.tmdbId), s);\n    const tn = norm(s.title);\n    if (tn) sonarrByTitle.set(tn, s);\n  }\n}\n\n// Claves protegidas (admin o keepForever en alguna solicitud viva para el mismo título)\nconst protectedKeys = new Set();\nconst liveStatuses = [\u0027available\u0027, \u0027tracking\u0027, \u0027approved\u0027, \u0027pending\u0027, \u0027pending_approval\u0027];\nfor (const r of allRows) {\n  if (!liveStatuses.includes(String(r.status || \u0027\u0027).toLowerCase()) || Boolean(r.recycledByUser)) continue;\n  if (String(r.chatId || \u0027\u0027).trim() === adminChatId || Boolean(r.keepForever)) {\n    const k = r.mediaType === \u0027tv\u0027\n      ? `tv|${String(r.tmdbId || \u0027\u0027).trim()}|${String(r.season || \u0027\u0027).trim()}`\n      : `movie|${String(r.tmdbId || \u0027\u0027).trim()}`;\n    protectedKeys.add(k);\n  }\n}\n\nconst stale = [];\nconst promoted = [];\n\nfor (const r of activeRows) {\n  if(!jfOk || !radarrOk || !sonarrOk || ![\u0027tv\u0027,\u0027movie\u0027].includes(r.mediaType) || !Number.isSafeInteger(Number(r.tmdbId)) || Number(r.tmdbId)\u003c=0) continue;\n  const st = String(r.status || \u0027\u0027).toLowerCase();\n  const isTv = r.mediaType === \u0027tv\u0027;\n  const tmdb = String(r.tmdbId || \u0027\u0027).trim();\n  const titleNorm = norm(r.title);\n  const yr = String(r.year || \u0027\u0027).trim();\n  const chatId = String(r.chatId || \u0027\u0027).trim();\n\n  if (!isTv) {\n    const jfItemId = (tmdb \u0026\u0026 jfMovieTmdb.get(tmdb)) || (titleNorm \u0026\u0026 jfMovieTitleYear.get(titleNorm + \u0027|\u0027 + yr)) || \u0027\u0027;\n    const inJf = Boolean(jfItemId);\n    const inRadarr = Boolean(tmdb \u0026\u0026 radarrTmdb.has(tmdb));\n\n    if ([\u0027pending_approval\u0027, \u0027pending\u0027, \u0027approved\u0027].includes(st) \u0026\u0026 inJf) {\n      const isProtected = chatId === adminChatId || Boolean(r.keepForever) || protectedKeys.has(`movie|${tmdb}`);\n      const retentionDays = 3;\n      const expDt = isProtected ? null : nowLocal.plus({ days: retentionDays });\n      promoted.push({\n        rowId: String(r.id),\n        chatId,\n        userName: String(r.userName || r.chatId || \u0027Usuario\u0027),\n        title: String(r.title || \u0027Película\u0027),\n        year: yr,\n        mediaType: \u0027movie\u0027,\n        season: \u0027\u0027,\n        tmdbId: tmdb,\n        jfItemId,\n        prevStatus: st,\n        snapshot: r.updatedAt,\n        nextStatus: \u0027available\u0027,\n        nextExpiresAt: expDt ? expDt.toISO() : \u0027\u0027,\n        nextKeepForever: isProtected,\n        expDateHuman: expDt ? `${expDt.day} ${months[expDt.month - 1]}` : \u0027\u0027,\n        retentionDays,\n        reason: \u0027ya disponible en Jellyfin\u0027,\n      });\n      continue;\n    }\n\n    if (r.keepForever) continue;\n\n    if (st === \u0027available\u0027) {\n      if (!inJf \u0026\u0026 !inRadarr) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Película\u0027),\n          mediaType: \u0027movie\u0027,\n          season: \u0027\u0027,\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027borrada de Jellyfin y Radarr\u0027,\n        });\n      }\n    } else if (st === \u0027approved\u0027) {\n      if (!inRadarr \u0026\u0026 !inJf) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Película\u0027),\n          mediaType: \u0027movie\u0027,\n          season: \u0027\u0027,\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027cancelada/borrada en Radarr\u0027,\n        });\n      }\n    }\n  } else {\n    const jfItemId = (tmdb \u0026\u0026 jfSeriesTmdb.get(tmdb)) || (titleNorm \u0026\u0026 jfSeriesTitle.get(titleNorm)) || \u0027\u0027;\n    const inJf = Boolean(jfItemId);\n    const sObj = (tmdb \u0026\u0026 sonarrByTmdb.get(tmdb)) || (titleNorm \u0026\u0026 sonarrByTitle.get(titleNorm)) || null;\n    const seasonNum = Number(r.season || 0);\n    const sSeason = sObj \u0026\u0026 seasonNum \u003e 0 \u0026\u0026 Array.isArray(sObj.seasons)\n      ? sObj.seasons.find((sn) =\u003e Number(sn.seasonNumber) === seasonNum)\n      : null;\n    const seasonFiles = Number(sSeason?.statistics?.episodeFileCount ?? 0);\n    const airedEps = Number(sSeason?.statistics?.episodeCount ?? 0);\n    const seasonMonitored = sSeason ? Boolean(sSeason.monitored) : Boolean(sObj?.monitored);\n\n    if ([\u0027pending_approval\u0027, \u0027pending\u0027, \u0027approved\u0027].includes(st) \u0026\u0026 inJf \u0026\u0026 sObj \u0026\u0026 sSeason \u0026\u0026 seasonFiles \u003e 0 \u0026\u0026 (airedEps \u003c= 0 || seasonFiles \u003e= airedEps)) {\n      const isProtected = chatId === adminChatId || Boolean(r.keepForever) || protectedKeys.has(`tv|${tmdb}|${String(r.season || \u0027\u0027).trim()}`);\n      const retentionDays = 7;\n      const expDt = isProtected ? null : nowLocal.plus({ days: retentionDays });\n      promoted.push({\n        rowId: String(r.id),\n        chatId,\n        userName: String(r.userName || r.chatId || \u0027Usuario\u0027),\n        title: String(r.title || \u0027Serie\u0027),\n        year: yr,\n        mediaType: \u0027tv\u0027,\n        season: String(r.season || \u0027\u0027),\n        tmdbId: tmdb,\n        jfItemId,\n        prevStatus: st,\n        snapshot: r.updatedAt,\n        nextStatus: \u0027available\u0027,\n        nextExpiresAt: expDt ? expDt.toISO() : \u0027\u0027,\n        nextKeepForever: isProtected,\n        expDateHuman: expDt ? `${expDt.day} ${months[expDt.month - 1]}` : \u0027\u0027,\n        retentionDays,\n        reason: \u0027temporada ya disponible en Jellyfin\u0027,\n      });\n      continue;\n    }\n\n    if (r.keepForever) continue;\n\n    if (st === \u0027available\u0027 || st === \u0027tracking\u0027) {\n      if (!inJf \u0026\u0026 !sObj) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Serie\u0027),\n          mediaType: \u0027tv\u0027,\n          season: String(r.season || \u0027\u0027),\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027ya no está en Jellyfin\u0027,\n        });\n      } else if (sObj \u0026\u0026 sSeason \u0026\u0026 sSeason.monitored === false \u0026\u0026 seasonFiles === 0 \u0026\u0026 !seasonMonitored) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Serie\u0027),\n          mediaType: \u0027tv\u0027,\n          season: String(r.season || \u0027\u0027),\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027temporada borrada en Sonarr\u0027,\n        });\n      }\n    } else if (st === \u0027approved\u0027) {\n      const missingInSonarr = !sObj || (sSeason \u0026\u0026 !seasonMonitored \u0026\u0026 seasonFiles === 0);\n      if (missingInSonarr \u0026\u0026 !inJf) {\n        stale.push({\n          rowId: String(r.id),\n          title: String(r.title || \u0027Serie\u0027),\n          mediaType: \u0027tv\u0027,\n          season: String(r.season || \u0027\u0027),\n          userName: String(r.userName || r.chatId || \u0027\u0027),\n          prevStatus: st,\n          reason: \u0027cancelada/borrada en Sonarr\u0027,\n        });\n      }\n    }\n  }\n}\n\nconst records = new Map(activeRows.map(r =\u003e [String(r.id), r]));\nfor (const item of stale) item.snapshot = records.get(item.rowId).updatedAt;\n\nconst meta = {\n  checkedCount: activeRows.length,\n  dryRun,\n  jfOk,\n  radarrOk,\n  sonarrOk,\n  jfCount: jfOk ? jfItems.length : 0,\n  radarrCount: radarrOk ? radMovies.length : 0,\n  sonarrCount: sonarrOk ? sonSeries.length : 0,\n  staleCount: stale.length,\n  staleItems: stale,\n  promotedCount: promoted.length,\n  promotedItems: promoted,\n};\n\nif (dryRun || stale.length === 0) {\n  return [{ json: { hasUpdates: false, ...meta } }];\n}\n\nreturn stale.map((item) =\u003e ({\n  json: {\n    hasUpdates: true,\n    ...item,\n    ...meta,\n    staleItems: undefined,\n  },\n}));"
                                      }
                   },
                   {
@@ -355,13 +355,13 @@
                       "type":  "n8n-nodes-base.code",
                       "typeVersion":  2,
                       "position":  [
-                                       2410,
+                                       4560,
                                        210
                                    ],
                       "parameters":  {
                                          "mode":  "runOnceForAllItems",
                                          "language":  "javaScript",
-                                         "jsCode":  "const filterState = $(\u0027Filter Active Requests\u0027).first()?.json || {};\nif (!filterState.hasActive) {\n  return [{\n    json: {\n      ok: true,\n      dryRun: Boolean(filterState.dryRun),\n      checkedCount: 0,\n      removedCount: 0,\n      removedItems: [],\n      stillActiveCount: 0,\n      sources: { jfOk: true, radarrOk: true, sonarrOk: true },\n    },\n  }];\n}\n\nconst recFirst = $(\u0027Reconcile Stale Requests\u0027).first()?.json || {};\nconst staleItems = recFirst.hasUpdates ? $(\u0027Reconcile Stale Requests\u0027).all().map(({json:r})=\u003e({rowId:r.rowId,title:r.title,userName:r.userName,season:r.season,mediaType:r.mediaType,reason:r.reason})) : (recFirst.staleItems||[]);\nconst ids=new Set($(\u0027Mark Request Removed\u0027).isExecuted ? $(\u0027Mark Request Removed\u0027).all().filter(i=\u003ei.json.status===\u0027removed\u0027).map(i=\u003eString(i.json.id)):[]); const actuallyUpdated=ids.size;\n\nreturn [{\n  json: {\n    ok: Boolean(recFirst.jfOk \u0026\u0026 recFirst.radarrOk \u0026\u0026 recFirst.sonarrOk),\n    dryRun: Boolean(recFirst.dryRun),\n    checkedCount: Number(recFirst.checkedCount || 0),\n    staleCount: staleItems.length,\n    removedCount: recFirst.dryRun ? 0 : actuallyUpdated,\n    removedItems: recFirst.dryRun ? staleItems : staleItems.filter(x=\u003eids.has(x.rowId)),\n    stillActiveCount: Math.max(0, Number(recFirst.checkedCount || 0) - (recFirst.dryRun ? 0 : actuallyUpdated)),\n    sources: {\n      jfOk: Boolean(recFirst.jfOk),\n      radarrOk: Boolean(recFirst.radarrOk),\n      sonarrOk: Boolean(recFirst.sonarrOk),\n      jfCount: Number(recFirst.jfCount || 0),\n      radarrCount: Number(recFirst.radarrCount || 0),\n      sonarrCount: Number(recFirst.sonarrCount || 0),\n    },\n  },\n}];"
+                                         "jsCode":  "const filterState = $(\u0027Filter Active Requests\u0027).first()?.json || {};\nif (!filterState.hasActive) {\n  return [{\n    json: {\n      ok: true,\n      dryRun: Boolean(filterState.dryRun),\n      checkedCount: 0,\n      removedCount: 0,\n      removedItems: [],\n      promotedCount: 0,\n      promotedItems: [],\n      stillActiveCount: 0,\n      sources: { jfOk: true, radarrOk: true, sonarrOk: true },\n    },\n  }];\n}\n\nconst recFirst = $(\u0027Reconcile Stale Requests\u0027).first()?.json || {};\nconst staleItems = recFirst.hasUpdates\n  ? $(\u0027Reconcile Stale Requests\u0027).all().map(({json:r})=\u003e({rowId:r.rowId,title:r.title,userName:r.userName,season:r.season,mediaType:r.mediaType,reason:r.reason}))\n  : (recFirst.staleItems || []);\nconst removedIds = new Set(\n  $(\u0027Mark Request Removed\u0027).isExecuted\n    ? $(\u0027Mark Request Removed\u0027).all().filter(i=\u003ei.json.status===\u0027removed\u0027).map(i=\u003eString(i.json.id))\n    : []\n);\nconst actuallyRemoved = removedIds.size;\n\nconst rawPromoted = Array.isArray(recFirst.promotedItems) ? recFirst.promotedItems : [];\nconst promotedSummaryAll = rawPromoted.map((r) =\u003e ({\n  rowId: r.rowId,\n  title: r.title,\n  userName: r.userName,\n  season: r.season,\n  mediaType: r.mediaType,\n  reason: r.reason,\n}));\nconst promotedIds = new Set(\n  $(\u0027Mark Request Available (Sync)\u0027).isExecuted\n    ? $(\u0027Mark Request Available (Sync)\u0027).all().filter(i=\u003ei.json.status===\u0027available\u0027).map(i=\u003eString(i.json.id))\n    : []\n);\nconst actuallyPromoted = promotedIds.size;\n\nreturn [{\n  json: {\n    ok: Boolean(recFirst.jfOk \u0026\u0026 recFirst.radarrOk \u0026\u0026 recFirst.sonarrOk),\n    dryRun: Boolean(recFirst.dryRun),\n    checkedCount: Number(recFirst.checkedCount || 0),\n    staleCount: staleItems.length,\n    removedCount: recFirst.dryRun ? 0 : actuallyRemoved,\n    removedItems: recFirst.dryRun ? staleItems : staleItems.filter(x =\u003e removedIds.has(x.rowId)),\n    promotedCount: recFirst.dryRun ? 0 : actuallyPromoted,\n    promotedItems: recFirst.dryRun ? promotedSummaryAll : promotedSummaryAll.filter(x =\u003e promotedIds.has(x.rowId)),\n    stillActiveCount: Math.max(0, Number(recFirst.checkedCount || 0) - (recFirst.dryRun ? 0 : actuallyRemoved)),\n    sources: {\n      jfOk: Boolean(recFirst.jfOk),\n      radarrOk: Boolean(recFirst.radarrOk),\n      sonarrOk: Boolean(recFirst.sonarrOk),\n      jfCount: Number(recFirst.jfCount || 0),\n      radarrCount: Number(recFirst.radarrCount || 0),\n      sonarrCount: Number(recFirst.sonarrCount || 0),\n    },\n  },\n}];"
                                      }
                   },
                   {
@@ -475,25 +475,12 @@
                                      }
                   },
                   {
-                      "id":  "d41155cd-ce9c-4462-a40e-506948881873",
-                      "name":  "Maintenance busy",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       -70,
-                                       380
-                                   ],
-                      "parameters":  {
-                                         "jsCode":  "return [{json:{ok:false,reason:\u0027busy\u0027,filesDeleted:false}}]"
-                                     }
-                  },
-                  {
                       "id":  "2946289c-aefb-4125-8f7c-9dcc5b876326",
                       "name":  "Release maintenance",
                       "type":  "n8n-nodes-base.dataTable",
                       "typeVersion":  1.1,
                       "position":  [
-                                       2650,
+                                       4800,
                                        210
                                    ],
                       "parameters":  {
@@ -540,16 +527,341 @@
                       "alwaysOutputData":  true
                   },
                   {
-                      "id":  "67eb9e3d-315a-46ad-b661-f73147f06748",
-                      "name":  "Return maintenance result",
+                      "id":  "ced65c29-776b-4d40-987c-dd09b03a759d",
+                      "name":  "Prepare Promoted Rows",
                       "type":  "n8n-nodes-base.code",
                       "typeVersion":  2,
                       "position":  [
-                                       2890,
+                                       2410,
+                                       120
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "const rec = $(\u0027Reconcile Stale Requests\u0027).first()?.json || {};\nconst list = rec.dryRun ? [] : (Array.isArray(rec.promotedItems) ? rec.promotedItems : []);\nif (list.length === 0) {\n  return [{ json: { hasPromoted: false } }];\n}\nreturn list.map((it) =\u003e ({ json: { hasPromoted: true, ...it } }));",
+                                         "mode":  "runOnceForAllItems"
+                                     }
+                  },
+                  {
+                      "id":  "2d3928b5-bfe3-4e73-adff-e3917ac5eeca",
+                      "name":  "Has Promoted Rows?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       2640,
+                                       120
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-has-promoted",
+                                                                                   "leftValue":  "={{ Boolean($json.hasPromoted) }}",
+                                                                                   "operator":  {
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true,
+                                                                                                    "type":  "boolean"
+                                                                                                },
+                                                                                   "rightValue":  true
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "09bb9c17-de4c-44ad-ab08-caec55696407",
+                      "name":  "Mark Request Available (Sync)",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       2880,
+                                       20
+                                   ],
+                      "parameters":  {
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "schema":  [
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "status",
+                                                                            "id":  "status",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "expiresAt",
+                                                                            "id":  "expiresAt",
+                                                                            "required":  false,
+                                                                            "type":  "string"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "keepForever",
+                                                                            "id":  "keepForever",
+                                                                            "required":  false,
+                                                                            "type":  "boolean"
+                                                                        },
+                                                                        {
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "displayName":  "reminderSent",
+                                                                            "id":  "reminderSent",
+                                                                            "required":  false,
+                                                                            "type":  "boolean"
+                                                                        }
+                                                                    ],
+                                                         "value":  {
+                                                                       "expiresAt":  "={{ $json.nextExpiresAt }}",
+                                                                       "keepForever":  "={{ $json.nextKeepForever }}",
+                                                                       "reminderSent":  false,
+                                                                       "status":  "={{ $json.nextStatus }}"
+                                                                   }
+                                                     },
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "cachedResultName":  "jellybot_requests",
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REQUESTS"
+                                                         },
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "condition":  "eq",
+                                                                                "keyName":  "id",
+                                                                                "keyValue":  "={{ $json.rowId }}"
+                                                                            },
+                                                                            {
+                                                                                "condition":  "eq",
+                                                                                "keyName":  "status",
+                                                                                "keyValue":  "={{ $json.prevStatus }}"
+                                                                            },
+                                                                            {
+                                                                                "condition":  "eq",
+                                                                                "keyName":  "updatedAt",
+                                                                                "keyValue":  "={{ $json.snapshot }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "matchType":  "allConditions",
+                                         "operation":  "update",
+                                         "resource":  "row"
+                                     }
+                  },
+                  {
+                      "id":  "b2c641c5-1ed9-4cb8-a02b-d15ae119f333",
+                      "name":  "Load Users For Sync Notify",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       3120,
+                                       20
+                                   ],
+                      "parameters":  {
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "cachedResultName":  "jellybot_users",
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_USERS"
+                                                         },
+                                         "operation":  "get",
+                                         "resource":  "row",
+                                         "returnAll":  true
+                                     },
+                      "executeOnce":  true
+                  },
+                  {
+                      "id":  "83081c81-a004-46f2-8034-eead731b1ec3",
+                      "name":  "Attach User For Watched Check",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       3360,
+                                       20
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "const promoted = $(\u0027Prepare Promoted Rows\u0027).all().map((i) =\u003e i.json).filter((x) =\u003e x.hasPromoted);\nconst updatedIds = new Set(\n  $(\u0027Mark Request Available (Sync)\u0027).isExecuted\n    ? $(\u0027Mark Request Available (Sync)\u0027).all().filter((i) =\u003e i.json?.status === \u0027available\u0027).map((i) =\u003e String(i.json.id))\n    : []\n);\nconst users = $(\u0027Load Users For Sync Notify\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst userByChat = new Map(users.map((u) =\u003e [String(u.chatId).trim(), u]));\n\nconst active = promoted.filter((p) =\u003e updatedIds.has(String(p.rowId)));\nif (active.length === 0) {\n  return [{ json: { skipCheck: true } }];\n}\n\nreturn active.map((p) =\u003e {\n  const u = userByChat.get(String(p.chatId || \u0027\u0027).trim()) || {};\n  return {\n    json: {\n      skipCheck: false,\n      ...p,\n      jellyfinUserId: String(u.jellyfinUserId || \u0027\u0027).trim(),\n    },\n  };\n});",
+                                         "mode":  "runOnceForAllItems"
+                                     }
+                  },
+                  {
+                      "id":  "1fb16d98-535d-4f49-85ca-5a35014d26b0",
+                      "name":  "Check User Watched In Jellyfin",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       3600,
+                                       20
+                                   ],
+                      "parameters":  {
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "method":  "GET",
+                                         "options":  {
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  true,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      },
+                                                         "timeout":  10000
+                                                     },
+                                         "url":  "={{ (!$json.skipCheck \u0026\u0026 $json.jellyfinUserId \u0026\u0026 $json.jfItemId) ? \u0027http://YOUR_JELLYFIN_HOST:8096/Users/\u0027 + encodeURIComponent($json.jellyfinUserId) + \u0027/Items?Ids=\u0027 + encodeURIComponent($json.jfItemId) + \u0027\u0026Fields=UserData\u0027 : \u0027http://YOUR_JELLYFIN_HOST:8096/System/Info/Public\u0027 }}"
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "40bbc6aa-beaa-4654-87e1-2b0bd8a2b1cb",
+                      "name":  "Build Sync Available Alert",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       3840,
+                                       20
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst jfPublic = \u0027https://jellyfin.example.com\u0027;\nconst inputs = $(\u0027Attach User For Watched Check\u0027).all().map((i) =\u003e i.json);\nconst resps = $(\u0027Check User Watched In Jellyfin\u0027).all().map((i) =\u003e i.json);\n\nconst alerts = [];\nfor (let idx = 0; idx \u003c inputs.length; idx++) {\n  const p = inputs[idx];\n  if (!p || p.skipCheck || !p.chatId) continue;\n  const resp = resps[idx] || {};\n  const item = Array.isArray(resp?.body?.Items) \u0026\u0026 resp.body.Items.length \u003e 0 ? resp.body.Items[0] : null;\n  const played = Boolean(item?.UserData?.Played);\n  const icon = p.mediaType === \u0027tv\u0027 ? \u0027📺\u0027 : \u0027🎬\u0027;\n  const yrTxt = p.year ? ` (${esc(p.year)})` : \u0027\u0027;\n  const seasonTxt = p.mediaType === \u0027tv\u0027 \u0026\u0026 p.season ? ` — \u003cb\u003eTemporada ${esc(p.season)}\u003c/b\u003e` : \u0027\u0027;\n  const jfUrl = p.jfItemId ? `${jfPublic}/web/index.html#!/details?id=${encodeURIComponent(p.jfItemId)}` : jfPublic;\n  const expLine = !p.nextKeepForever \u0026\u0026 p.expDateHuman\n    ? `\\n⏳ \u003ci\u003eDisponible en el servidor por \u003cb\u003e${p.retentionDays} días\u003c/b\u003e (hasta el ${esc(p.expDateHuman)}).\u003c/i\u003e`\n    : \u0027\u0027;\n\n  let msgText;\n  if (played) {\n    msgText = `${icon} \u003cb\u003e¡Hola, ${esc(p.userName)}!\u003c/b\u003e\\n\\nTe iba a avisar que tu solicitud de \u003cb\u003e${esc(p.title)}\u003c/b\u003e${yrTxt}${seasonTxt} ya está disponible en Jellyfin… ¡pero veo que te me adelantaste y ya la viste! 😅🍿\\n\\nYa la dejé marcada como disponible en tu lista.`;\n  } else {\n    msgText = `🎉 \u003cb\u003e¡Ya está disponible en Jellyfin!\u003c/b\u003e\\n\\n${icon} \u003cb\u003e${esc(p.title)}\u003c/b\u003e${yrTxt}${seasonTxt}${expLine}\\n\\nYa puedes verla cuando gustes 🍿`;\n  }\n\n  alerts.push({\n    json: {\n      sendAlert: true,\n      targetChatId: String(p.chatId),\n      msgText,\n      jfUrl,\n      played,\n      rowId: p.rowId,\n    },\n  });\n}\n\nif (alerts.length === 0) {\n  return [{ json: { sendAlert: false } }];\n}\nreturn alerts;",
+                                         "mode":  "runOnceForAllItems"
+                                     }
+                  },
+                  {
+                      "id":  "540345c7-42bd-4e75-9bbe-049fe4af1600",
+                      "name":  "Should Send Sync Alert?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       4080,
+                                       20
+                                   ],
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "combinator":  "and",
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-send-sync-alert",
+                                                                                   "leftValue":  "={{ Boolean($json.sendAlert) }}",
+                                                                                   "operator":  {
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true,
+                                                                                                    "type":  "boolean"
+                                                                                                },
+                                                                                   "rightValue":  true
+                                                                               }
+                                                                           ],
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  2
+                                                                        }
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "72bb3345-aa16-4de7-812a-3290aa2f4ff6",
+                      "name":  "Send Sync Available Alert",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       4320,
+                                       -40
+                                   ],
+                      "parameters":  {
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              },
+                                         "chatId":  "={{ $json.targetChatId }}",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "url":  "={{ $json.jfUrl }}"
+                                                                                                                                      },
+                                                                                                                 "text":  "▶️ Ver en Jellyfin"
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "operation":  "sendMessage",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "resource":  "message",
+                                         "text":  "={{ $json.msgText }}"
+                                     },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  3,
+                      "waitBetweenTries":  5000,
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "4eb55863-e27b-45af-9ccc-e43717fb63b3",
+                      "name":  "Maintenance busy",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.5,
+                      "position":  [
+                                       -70,
+                                       380
+                                   ],
+                      "parameters":  {
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ { ok: false, reason: \u0027busy\u0027, filesDeleted: false } }}",
+                                         "mode":  "raw"
+                                     }
+                  },
+                  {
+                      "id":  "591ab863-b866-4a41-940b-a724bc36e8c2",
+                      "name":  "Return maintenance result",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.5,
+                      "position":  [
+                                       5040,
                                        210
                                    ],
                       "parameters":  {
-                                         "jsCode":  "return [{json:$(\u0027Format Sync Summary\u0027).first().json}]"
+                                         "includeOtherFields":  false,
+                                         "jsonOutput":  "={{ $(\u0027Format Sync Summary\u0027).first().json }}",
+                                         "mode":  "raw"
                                      }
                   }
               ],
@@ -671,24 +983,13 @@
                                                                      ],
                                                                      [
                                                                          {
-                                                                             "node":  "Format Sync Summary",
+                                                                             "node":  "Prepare Promoted Rows",
                                                                              "type":  "main",
                                                                              "index":  0
                                                                          }
                                                                      ]
                                                                  ]
                                                     },
-                        "Mark Request Removed":  {
-                                                     "main":  [
-                                                                  [
-                                                                      {
-                                                                          "node":  "Format Sync Summary",
-                                                                          "type":  "main",
-                                                                          "index":  0
-                                                                      }
-                                                                  ]
-                                                              ]
-                                                 },
                         "Claim maintenance":  {
                                                   "main":  [
                                                                [
@@ -740,6 +1041,130 @@
                                                                  ]
                                                              ]
                                                 },
+                        "Mark Request Removed":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Prepare Promoted Rows",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Prepare Promoted Rows":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Has Promoted Rows?",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  },
+                        "Has Promoted Rows?":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "Mark Request Available (Sync)",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Format Sync Summary",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "Mark Request Available (Sync)":  {
+                                                              "main":  [
+                                                                           [
+                                                                               {
+                                                                                   "node":  "Load Users For Sync Notify",
+                                                                                   "type":  "main",
+                                                                                   "index":  0
+                                                                               }
+                                                                           ]
+                                                                       ]
+                                                          },
+                        "Load Users For Sync Notify":  {
+                                                           "main":  [
+                                                                        [
+                                                                            {
+                                                                                "node":  "Attach User For Watched Check",
+                                                                                "type":  "main",
+                                                                                "index":  0
+                                                                            }
+                                                                        ]
+                                                                    ]
+                                                       },
+                        "Attach User For Watched Check":  {
+                                                              "main":  [
+                                                                           [
+                                                                               {
+                                                                                   "node":  "Check User Watched In Jellyfin",
+                                                                                   "type":  "main",
+                                                                                   "index":  0
+                                                                               }
+                                                                           ]
+                                                                       ]
+                                                          },
+                        "Check User Watched In Jellyfin":  {
+                                                               "main":  [
+                                                                            [
+                                                                                {
+                                                                                    "node":  "Build Sync Available Alert",
+                                                                                    "type":  "main",
+                                                                                    "index":  0
+                                                                                }
+                                                                            ]
+                                                                        ]
+                                                           },
+                        "Build Sync Available Alert":  {
+                                                           "main":  [
+                                                                        [
+                                                                            {
+                                                                                "node":  "Should Send Sync Alert?",
+                                                                                "type":  "main",
+                                                                                "index":  0
+                                                                            }
+                                                                        ]
+                                                                    ]
+                                                       },
+                        "Should Send Sync Alert?":  {
+                                                        "main":  [
+                                                                     [
+                                                                         {
+                                                                             "node":  "Send Sync Available Alert",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ],
+                                                                     [
+                                                                         {
+                                                                             "node":  "Format Sync Summary",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ]
+                                                                 ]
+                                                    },
+                        "Send Sync Available Alert":  {
+                                                          "main":  [
+                                                                       [
+                                                                           {
+                                                                               "node":  "Format Sync Summary",
+                                                                               "type":  "main",
+                                                                               "index":  0
+                                                                           }
+                                                                       ]
+                                                                   ]
+                                                      },
                         "Release maintenance":  {
                                                     "main":  [
                                                                  [
@@ -781,6 +1206,28 @@
                                              "Reconcile Stale Requests"
                                          ],
                            "description":  "Cross-checks active requests against live Jellyfin catalog, Radarr movies, and Sonarr series"
+                       },
+                       {
+                           "id":  "1d722cb4-c01d-4b81-aa81-16b99abed7c2",
+                           "name":  "Promote and notify available",
+                           "nodeNames":  [
+                                             "Mark Request Available (Sync)",
+                                             "Load Users For Sync Notify",
+                                             "Attach User For Watched Check",
+                                             "Check User Watched In Jellyfin",
+                                             "Build Sync Available Alert"
+                                         ],
+                           "description":  "Marks promoted rows available in jellybot_requests, checks Jellyfin watched state, and builds tailored alerts."
+                       },
+                       {
+                           "id":  "5bd5b660-a0eb-496e-9bb9-9ef2a4a318ca",
+                           "name":  "Release and return summary",
+                           "nodeNames":  [
+                                             "Format Sync Summary",
+                                             "Release maintenance",
+                                             "Return maintenance result"
+                                         ],
+                           "description":  "Builds sync summary with removed and promoted counts, releases maintenance lock, and returns result."
                        }
                    ]
 }

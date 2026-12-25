@@ -84,9 +84,9 @@
                                        120
                                    ],
                       "parameters":  {
-                                         "jsCode":  "function decide(inp,rows,now,admin){\n const s=x=\u003eString(x??\u0027\u0027).trim(),id=x=\u003e/^[1-9]\\d*$/.test(s(x))\u0026\u0026Number.isSafeInteger(Number(x));\n const fail=reason=\u003e({ok:false,reason,filesDeleted:false});\n const r=rows.find(x=\u003eNumber(x.id)===Number(inp.rowId));\n if(!r||!id(r.id)||!r.updatedAt||!s(r.chatId)||s(r.chatId)!==s(inp.chatId)||r.keepForever||r.recycledByUser)return fail(\u0027protected_or_closed\u0027);\n const mediaType=s(r.mediaType),tmdbId=s(r.tmdbId),season=s(r.season),seerrRequestId=s(r.seerrRequestId);\n if(![\u0027movie\u0027,\u0027tv\u0027].includes(mediaType)||!id(tmdbId)||(mediaType===\u0027tv\u0027\u0026\u0026!id(season))||(seerrRequestId\u0026\u0026!id(seerrRequestId)))return fail(\u0027invalid_identity\u0027);\n if(mediaType!==inp.mediaType||tmdbId!==s(inp.tmdbId)||season!==s(inp.season)||seerrRequestId!==s(inp.seerrRequestId))return fail(\u0027stale_identity\u0027);\n const recycle=inp.recycledByUser===true;\n if(recycle?(inp.newStatus!==\u0027recycled\u0027||r.status!==\u0027available\u0027):(inp.newStatus!==\u0027expired\u0027||s(r.chatId)===admin||![\u0027available\u0027,\u0027tracking\u0027].includes(r.status)||!(Date.parse(r.expiresAt)\u003c=now)))return fail(\u0027not_due\u0027);\n const others=rows.filter(x=\u003ex.id!==r.id\u0026\u0026!x.recycledByUser\u0026\u0026(x.keepForever||![\u0027expired\u0027,\u0027removed\u0027,\u0027recycled\u0027,\u0027cancelled\u0027,\u0027canceled\u0027,\u0027declined\u0027,\u0027rejected\u0027,\u0027failed\u0027].includes(s(x.status).toLowerCase())));\n const hasOtherActive=others.some(x=\u003es(x.mediaType)===mediaType\u0026\u0026Number(x.tmdbId)===Number(tmdbId)\u0026\u0026(mediaType===\u0027movie\u0027||!id(x.season)||Number(x.season)===Number(season)));\n const skipSeerr=!seerrRequestId||others.some(x=\u003es(x.seerrRequestId)===seerrRequestId);\n return {ok:true,rowId:r.id,chatId:s(r.chatId),mediaType,isTv:mediaType===\u0027tv\u0027,tmdbId,season,seerrRequestId,newStatus:inp.newStatus,recycledByUser:recycle,hasOtherActive,skipSeerr,snapshot:r.updatedAt};\n}\nreturn [{json:decide($(\u0027When Executed by Another Workflow\u0027).first().json,$input.all().map(i=\u003ei.json).filter(r=\u003er.id),Date.now(),\"YOUR_ADMIN_TELEGRAM_CHAT_ID\")}]"
+                                         "jsCode":  "function decide(inp,rows,now,admin){\n const s=x=\u003eString(x??\u0027\u0027).trim(),id=x=\u003e/^[1-9]\\d*$/.test(s(x))\u0026\u0026Number.isSafeInteger(Number(x));\n const fail=reason=\u003e({ok:false,reason,filesDeleted:false});\n const r=rows.find(x=\u003eNumber(x.id)===Number(inp.rowId));\n if(!r||!id(r.id)||!r.updatedAt||!s(r.chatId)||s(r.chatId)!==s(inp.chatId)||r.keepForever||r.recycledByUser)return fail(\u0027protected_or_closed\u0027);\n const mediaType=s(r.mediaType),tmdbId=s(r.tmdbId),season=s(r.season),seerrRequestId=s(r.seerrRequestId);\n if(![\u0027movie\u0027,\u0027tv\u0027].includes(mediaType)||!id(tmdbId)||(mediaType===\u0027tv\u0027\u0026\u0026!id(season))||(seerrRequestId\u0026\u0026!id(seerrRequestId)))return fail(\u0027invalid_identity\u0027);\n if(mediaType!==inp.mediaType||tmdbId!==s(inp.tmdbId)||season!==s(inp.season)||seerrRequestId!==s(inp.seerrRequestId))return fail(\u0027stale_identity\u0027);\n const recycle=inp.recycledByUser===true;\n if(recycle?(inp.newStatus!==\u0027recycled\u0027||r.status!==\u0027available\u0027):(inp.newStatus!==\u0027expired\u0027||s(r.chatId)===admin||![\u0027available\u0027,\u0027tracking\u0027].includes(r.status)||!(Date.parse(r.expiresAt)\u003c=now)))return fail(\u0027not_due\u0027);\n const others=rows.filter(x=\u003ex.id!==r.id\u0026\u0026!x.recycledByUser\u0026\u0026(x.keepForever||![\u0027expired\u0027,\u0027removed\u0027,\u0027recycled\u0027,\u0027cancelled\u0027,\u0027canceled\u0027,\u0027declined\u0027,\u0027rejected\u0027,\u0027failed\u0027].includes(s(x.status).toLowerCase())));\n const hasOtherActive=others.some(x=\u003es(x.mediaType)===mediaType\u0026\u0026Number(x.tmdbId)===Number(tmdbId)\u0026\u0026(mediaType===\u0027movie\u0027||!id(x.season)||Number(x.season)===Number(season)));\n const skipSeerr=!seerrRequestId||others.some(x=\u003es(x.seerrRequestId)===seerrRequestId);\n return {ok:true,rowId:r.id,chatId:s(r.chatId),mediaType,isTv:mediaType===\u0027tv\u0027,tmdbId,season,seerrRequestId,newStatus:inp.newStatus,recycledByUser:recycle,hasOtherActive,skipSeerr,snapshot:r.updatedAt};\n}\nreturn [{json:decide($(\u0027When Executed by Another Workflow\u0027).first().json,$(\u0027Load All Requests\u0027).all().map(i=\u003ei.json).filter(r=\u003er\u0026\u0026r.id),Date.now(),\"YOUR_ADMIN_TELEGRAM_CHAT_ID\")}]"
                                      },
-                      "executeOnce":  true
+                      "executeOnce":  false
                   },
                   {
                       "id":  "758011be-0b60-4b6b-adf9-b34be599a6aa",
@@ -946,7 +946,7 @@
                                                             "combinator":  "and",
                                                             "conditions":  [
                                                                                {
-                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false }}",
+                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,202,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false }}",
                                                                                    "operator":  {
                                                                                                     "type":  "boolean",
                                                                                                     "operation":  "true",
@@ -1008,7 +1008,7 @@
                                                             "combinator":  "and",
                                                             "conditions":  [
                                                                                {
-                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false }}",
+                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,202,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false }}",
                                                                                    "operator":  {
                                                                                                     "type":  "boolean",
                                                                                                     "operation":  "true",
@@ -1039,7 +1039,7 @@
                                                             "combinator":  "and",
                                                             "conditions":  [
                                                                                {
-                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false }}",
+                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,202,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false }}",
                                                                                    "operator":  {
                                                                                                     "type":  "boolean",
                                                                                                     "operation":  "true",
@@ -1371,7 +1371,7 @@
                                                             "combinator":  "and",
                                                             "conditions":  [
                                                                                {
-                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false || (!$json.error \u0026\u0026 $json.statusCode===404) }}",
+                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,202,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false || (!$json.error \u0026\u0026 $json.statusCode===404) }}",
                                                                                    "operator":  {
                                                                                                     "type":  "boolean",
                                                                                                     "operation":  "true",
@@ -1433,7 +1433,7 @@
                                                             "combinator":  "and",
                                                             "conditions":  [
                                                                                {
-                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false || (!$json.error \u0026\u0026 $json.statusCode===404) }}",
+                                                                                   "leftValue":  "={{ !$json.error \u0026\u0026 [200,201,202,204].includes(Number($json.statusCode)) \u0026\u0026 !$json.body?.error \u0026\u0026 $json.body?.success !== false || (!$json.error \u0026\u0026 $json.statusCode===404) }}",
                                                                                    "operator":  {
                                                                                                     "type":  "boolean",
                                                                                                     "operation":  "true",

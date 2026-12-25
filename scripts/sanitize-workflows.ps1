@@ -26,7 +26,8 @@ $files = Get-ChildItem -Path $SourceDir -Filter '*.json' | Sort-Object Name
 $count = 0
 
 foreach ($f in $files) {
-  $obj = Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+  $raw = Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+  $obj = if ($raw.workflow) { $raw.workflow } else { $raw }
 
   $clean = [ordered]@{
     name = $obj.name

@@ -137,7 +137,7 @@
                                                                                      "id":  "field-match",
                                                                                      "name":  "match",
                                                                                      "type":  "object",
-                                                                                     "value":  "={{ (() =\u003e {\n  // Empata Movie o Episode recién agregado en Jellyfin contra solicitudes activas (approved/pending/tracking)\n  const adminChatId = \u0027YOUR_ADMIN_TELEGRAM_CHAT_ID\u0027;\n  const jfPublic = \u0027https://jellyfin.example.com\u0027;\n  const raw = $(\u0027Jellyfin Webhook\u0027).first().json.body;\n  let b = {};\n  if (typeof raw === \u0027string\u0027) { try { b = JSON.parse(raw); } catch (e) { b = {}; } }\n  else if (raw \u0026\u0026 typeof raw === \u0027object\u0027) { b = raw; }\n\n  const itemType = String(b.ItemType || b.item_type || \u0027\u0027).toLowerCase();\n  const mediaType = itemType === \u0027movie\u0027 ? \u0027movie\u0027 : \u0027tv\u0027;\n  const seriesResp = $(\u0027Resolve Series TMDB ID\u0027).first().json || {};\n  const seriesItem = Array.isArray(seriesResp?.body?.Items) \u0026\u0026 seriesResp.body.Items.length \u003e 0 ? seriesResp.body.Items[0] : null;\n  const tmdbId = mediaType === \u0027movie\u0027\n    ? String(b.Provider_tmdb || b.tmdb_id || \u0027\u0027).trim()\n    : String(seriesItem?.ProviderIds?.Tmdb || seriesItem?.ProviderIds?.tmdb || b.Provider_tmdb || b.tmdb_id || \u0027\u0027).trim();\n  const seasonNum = mediaType === \u0027tv\u0027\n    ? String(b.SeasonNumber ?? b.SeasonNumber00 ?? b.details?.season_number ?? \u0027\u0027).replace(/[^0-9]/g, \u0027\u0027).replace(/^0+/, \u0027\u0027)\n    : \u0027\u0027;\n  const episodeNum = mediaType === \u0027tv\u0027\n    ? (Number(String(b.EpisodeNumber ?? b.EpisodeNumber00 ?? b.details?.episode_number ?? \u0027\u0027).replace(/[^0-9]/g, \u0027\u0027)) || 0)\n    : 0;\n\n  if (!tmdbId) return { found: false, reason: \u0027missing_tmdb_id\u0027 };\n\n  const reqs = $(\u0027Load Pending Requests\u0027).all().map(i =\u003e i.json).filter(r =\u003e r \u0026\u0026 r.tmdbId);\n  const hit = reqs.find(r =\u003e {\n    const st = String(r.status || \u0027\u0027).toLowerCase();\n    if (![\u0027approved\u0027, \u0027pending\u0027, \u0027tracking\u0027].includes(st)) return false;\n    if (String(r.tmdbId || \u0027\u0027) !== tmdbId || String(r.mediaType || \u0027\u0027) !== mediaType) return false;\n    if (mediaType === \u0027tv\u0027 \u0026\u0026 r.season \u0026\u0026 seasonNum \u0026\u0026 String(r.season) !== seasonNum) return false;\n    return true;\n  });\n  if (!hit) return { found: false, reason: \u0027no_active_request\u0027 };\n\n  const seriesId = String(b.SeriesId || \u0027\u0027).trim();\n  const targetId = String((mediaType === \u0027tv\u0027 ? (seriesId || b.ItemId) : b.ItemId) || \u0027\u0027).trim();\n  const jfUrl = targetId ? `${jfPublic}/web/index.html#!/details?id=${encodeURIComponent(targetId)}` : jfPublic;\n  const requesterChatId = String(hit.chatId || \u0027\u0027).trim();\n  const requesterName = String(hit.userName || \u0027Usuario\u0027).trim();\n\n  return {\n    found: true,\n    hitId: hit.id,\n    status: String(hit.status || \u0027\u0027).toLowerCase(),\n    lastNotifiedEpisode: Number(hit.lastNotifiedEpisode) || 0,\n    keepForever: Boolean(hit.keepForever),\n    adminChatId,\n    requesterChatId,\n    requesterName,\n    notifyUser: Boolean(requesterChatId \u0026\u0026 requesterChatId !== adminChatId),\n    mediaType,\n    tmdbId,\n    season: String(hit.season || seasonNum || \u0027\u0027),\n    seriesId,\n    episodeNum,\n    episodeName: String(b.Name || b.ItemName || \u0027\u0027).trim(),\n    title: String(hit.title || b.SeriesName || b.Name || `TMDB #${tmdbId}`).trim(),\n    year: String(hit.year || b.Year || \u0027\u0027).trim(),\n    jfUrl\n  };\n})() }}"
+                                                                                     "value":  "={{ (() =\u003e {\n  // Empata Movie o Episode recién agregado en Jellyfin contra TODAS las solicitudes activas (approved/pending/pending_approval/tracking)\n  const adminChatId = \u0027YOUR_ADMIN_TELEGRAM_CHAT_ID\u0027;\n  const jfPublic = \u0027https://jellyfin.example.com\u0027;\n  const raw = $(\u0027Jellyfin Webhook\u0027).first().json.body;\n  let b = {};\n  if (typeof raw === \u0027string\u0027) { try { b = JSON.parse(raw); } catch (e) { b = {}; } }\n  else if (raw \u0026\u0026 typeof raw === \u0027object\u0027) { b = raw; }\n\n  const itemType = String(b.ItemType || b.item_type || \u0027\u0027).toLowerCase();\n  const mediaType = itemType === \u0027movie\u0027 ? \u0027movie\u0027 : \u0027tv\u0027;\n  const seriesResp = $(\u0027Resolve Series TMDB ID\u0027).first().json || {};\n  const seriesItem = Array.isArray(seriesResp?.body?.Items) \u0026\u0026 seriesResp.body.Items.length \u003e 0 ? seriesResp.body.Items[0] : null;\n  const tmdbId = mediaType === \u0027movie\u0027\n    ? String(b.Provider_tmdb || b.tmdb_id || \u0027\u0027).trim()\n    : String(seriesItem?.ProviderIds?.Tmdb || seriesItem?.ProviderIds?.tmdb || b.Provider_tmdb || b.tmdb_id || \u0027\u0027).trim();\n  const seasonNum = mediaType === \u0027tv\u0027\n    ? String(b.SeasonNumber ?? b.SeasonNumber00 ?? b.details?.season_number ?? \u0027\u0027).replace(/[^0-9]/g, \u0027\u0027).replace(/^0+/, \u0027\u0027)\n    : \u0027\u0027;\n  const episodeNum = mediaType === \u0027tv\u0027\n    ? (Number(String(b.EpisodeNumber ?? b.EpisodeNumber00 ?? b.details?.episode_number ?? \u0027\u0027).replace(/[^0-9]/g, \u0027\u0027)) || 0)\n    : 0;\n\n  if (!tmdbId) return { found: false, reason: \u0027missing_tmdb_id\u0027, hits: [] };\n\n  const reqs = $(\u0027Load Pending Requests\u0027).all().map(i =\u003e i.json).filter(r =\u003e r \u0026\u0026 r.tmdbId);\n  const sameMedia = (r) =\u003e {\n    if (String(r.tmdbId || \u0027\u0027) !== tmdbId || String(r.mediaType || \u0027\u0027) !== mediaType) return false;\n    if (mediaType === \u0027tv\u0027 \u0026\u0026 r.season \u0026\u0026 seasonNum \u0026\u0026 String(r.season) !== seasonNum) return false;\n    return true;\n  };\n\n  const matchStatuses = [\u0027approved\u0027, \u0027pending\u0027, \u0027pending_approval\u0027, \u0027tracking\u0027];\n  const liveStatuses = [\u0027available\u0027, ...matchStatuses];\n  const matchedRows = reqs.filter(r =\u003e sameMedia(r) \u0026\u0026 matchStatuses.includes(String(r.status || \u0027\u0027).toLowerCase()) \u0026\u0026 !Boolean(r.recycledByUser));\n  if (matchedRows.length === 0) return { found: false, reason: \u0027no_active_request\u0027, hits: [] };\n\n  // Si alguna solicitud viva (incluida una available previa del admin) es del admin o tiene keepForever, todas heredan protección\n  const anyProtected = reqs.some(r =\u003e\n    sameMedia(r)\n    \u0026\u0026 liveStatuses.includes(String(r.status || \u0027\u0027).toLowerCase())\n    \u0026\u0026 !Boolean(r.recycledByUser)\n    \u0026\u0026 (String(r.chatId || \u0027\u0027).trim() === adminChatId || Boolean(r.keepForever))\n  );\n\n  const seriesId = String(b.SeriesId || \u0027\u0027).trim();\n  const targetId = String((mediaType === \u0027tv\u0027 ? (seriesId || b.ItemId) : b.ItemId) || \u0027\u0027).trim();\n  const jfUrl = targetId ? `${jfPublic}/web/index.html#!/details?id=${encodeURIComponent(targetId)}` : jfPublic;\n  const firstHit = matchedRows[0];\n\n  const hits = matchedRows.map(h =\u003e {\n    const requesterChatId = String(h.chatId || \u0027\u0027).trim();\n    return {\n      hitId: h.id,\n      status: String(h.status || \u0027\u0027).toLowerCase(),\n      lastNotifiedEpisode: Number(h.lastNotifiedEpisode) || 0,\n      keepForever: Boolean(h.keepForever),\n      requesterChatId,\n      requesterName: String(h.userName || \u0027Usuario\u0027).trim(),\n      notifyUser: Boolean(requesterChatId \u0026\u0026 requesterChatId !== adminChatId),\n      season: String(h.season || seasonNum || \u0027\u0027),\n      title: String(h.title || b.SeriesName || b.Name || `TMDB #${tmdbId}`).trim(),\n      year: String(h.year || b.Year || \u0027\u0027).trim()\n    };\n  });\n\n  return {\n    found: true,\n    count: hits.length,\n    anyProtected,\n    adminChatId,\n    mediaType,\n    tmdbId,\n    season: String(firstHit.season || seasonNum || \u0027\u0027),\n    seriesId,\n    episodeNum,\n    episodeName: String(b.Name || b.ItemName || \u0027\u0027).trim(),\n    title: String(firstHit.title || b.SeriesName || b.Name || `TMDB #${tmdbId}`).trim(),\n    year: String(firstHit.year || b.Year || \u0027\u0027).trim(),\n    jfUrl,\n    hits\n  };\n})()"
                                                                                  }
                                                                              ]
                                                          },
@@ -245,11 +245,11 @@
                                                                         }
                                                                     ],
                                                          "value":  {
-                                                                       "expiresAt":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.nextExpiresAt }}",
-                                                                       "keepForever":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.nextKeepForever }}",
-                                                                       "lastNotifiedEpisode":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.nextLastEp }}",
+                                                                       "expiresAt":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.nextExpiresAt }}",
+                                                                       "keepForever":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.nextKeepForever }}",
+                                                                       "lastNotifiedEpisode":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.nextLastEp }}",
                                                                        "reminderSent":  false,
-                                                                       "status":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.nextStatus }}"
+                                                                       "status":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.nextStatus }}"
                                                                    }
                                                      },
                                          "dataTableId":  {
@@ -263,7 +263,7 @@
                                                                             {
                                                                                 "condition":  "eq",
                                                                                 "keyName":  "id",
-                                                                                "keyValue":  "={{ String($(\u0027Evaluate Notification Decision\u0027).first().json.decision.hitId || \u00270\u0027) }}"
+                                                                                "keyValue":  "={{ String($(\u0027Evaluate Notification Decision\u0027).item.json.decision.hitId || \u00270\u0027) }}"
                                                                             }
                                                                         ]
                                                      },
@@ -287,7 +287,7 @@
                                                             "conditions":  [
                                                                                {
                                                                                    "id":  "c-jf-ext",
-                                                                                   "leftValue":  "={{ Boolean($(\u0027Evaluate Notification Decision\u0027).first().json.decision?.notifyUser) }}",
+                                                                                   "leftValue":  "={{ Boolean($(\u0027Evaluate Notification Decision\u0027).item.json.decision?.notifyUser) }}",
                                                                                    "operator":  {
                                                                                                     "operation":  "true",
                                                                                                     "singleValue":  true,
@@ -322,7 +322,7 @@
                                                                   "appendAttribution":  false,
                                                                   "parse_mode":  "HTML"
                                                               },
-                                         "chatId":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.requesterChatId }}",
+                                         "chatId":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.requesterChatId }}",
                                          "inlineKeyboard":  {
                                                                 "rows":  [
                                                                              {
@@ -330,7 +330,7 @@
                                                                                              "buttons":  [
                                                                                                              {
                                                                                                                  "additionalFields":  {
-                                                                                                                                          "url":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.jfUrl }}"
+                                                                                                                                          "url":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.jfUrl }}"
                                                                                                                                       },
                                                                                                                  "text":  "▶️ Ver en Jellyfin"
                                                                                                              }
@@ -342,7 +342,7 @@
                                          "operation":  "sendMessage",
                                          "replyMarkup":  "inlineKeyboard",
                                          "resource":  "message",
-                                         "text":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.userText }}"
+                                         "text":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.userText }}"
                                      },
                       "onError":  "continueRegularOutput",
                       "credentials":  {
@@ -366,7 +366,7 @@
                                                                   "appendAttribution":  false,
                                                                   "parse_mode":  "HTML"
                                                               },
-                                         "chatId":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.adminChatId }}",
+                                         "chatId":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.adminChatId }}",
                                          "inlineKeyboard":  {
                                                                 "rows":  [
                                                                              {
@@ -374,7 +374,7 @@
                                                                                              "buttons":  [
                                                                                                              {
                                                                                                                  "additionalFields":  {
-                                                                                                                                          "url":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.jfUrl }}"
+                                                                                                                                          "url":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.jfUrl }}"
                                                                                                                                       },
                                                                                                                  "text":  "▶️ Ver en Jellyfin"
                                                                                                              }
@@ -386,7 +386,7 @@
                                          "operation":  "sendMessage",
                                          "replyMarkup":  "inlineKeyboard",
                                          "resource":  "message",
-                                         "text":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.adminText }}"
+                                         "text":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.adminText }}"
                                      },
                       "onError":  "continueRegularOutput",
                       "credentials":  {
@@ -467,31 +467,6 @@
                                       }
                   },
                   {
-                      "id":  "69b032e0-6cff-4f90-ab58-848b888afccb",
-                      "name":  "Evaluate Notification Decision",
-                      "type":  "n8n-nodes-base.set",
-                      "typeVersion":  3.4,
-                      "position":  [
-                                       1840,
-                                       128
-                                   ],
-                      "parameters":  {
-                                         "assignments":  {
-                                                             "assignments":  [
-                                                                                 {
-                                                                                     "id":  "field-decision",
-                                                                                     "name":  "decision",
-                                                                                     "type":  "object",
-                                                                                     "value":  "={{ (() =\u003e {\n  // Decide notificación inteligente: película inmediata (3d invitados), serie Fase 1/Fase 2 (7d invitados) + botón Conservar para admin\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const pad = (n) =\u003e String(Number(n) || 0).padStart(2, \u00270\u0027);\n  const months = [\u0027ene\u0027,\u0027feb\u0027,\u0027mar\u0027,\u0027abr\u0027,\u0027may\u0027,\u0027jun\u0027,\u0027jul\u0027,\u0027ago\u0027,\u0027sep\u0027,\u0027oct\u0027,\u0027nov\u0027,\u0027dic\u0027];\n  const tz = \u0027America/Mexico_City\u0027;\n  const nowLocal = DateTime.now().setZone(tz);\n  const m = $(\u0027Match Active Request\u0027).first().json.match || {};\n  const yrTxt = m.year ? ` (${esc(m.year)})` : \u0027\u0027;\n\n  // Solo expiran solicitudes de invitados (no admin y sin keepForever previo)\n  const isProtected = !m.notifyUser || Boolean(m.keepForever);\n  const retentionDays = m.mediaType === \u0027tv\u0027 ? 7 : 3;\n  const expDt = isProtected ? null : nowLocal.plus({ days: retentionDays });\n  const nextExpiresAt = expDt ? expDt.toISO() : \u0027\u0027;\n  const expDateHuman = expDt ? `${expDt.day} ${months[expDt.month - 1]}` : \u0027\u0027;\n  const expUserLine = !isProtected\n    ? `\\n⏳ \u003ci\u003eDisponible en el servidor por \u003cb\u003e${retentionDays} días\u003c/b\u003e (hasta el ${expDateHuman}).\u003c/i\u003e`\n    : \u0027\u0027;\n  const expAdminLine = !isProtected\n    ? `\\n⏳ Expira el \u003cb\u003e${expDateHuman}\u003c/b\u003e (${retentionDays} días) — pulsa \u003cb\u003e📌 Conservar\u003c/b\u003e si quieres dejarla fija.`\n    : \u0027\u0027;\n\n  // 1) Película: aviso inmediato y cierre en available\n  if (m.mediaType === \u0027movie\u0027) {\n    const label = `🎬 \u003cb\u003e${esc(m.title)}\u003c/b\u003e${yrTxt}`;\n    const userText = `🎉 \u003cb\u003e¡Ya está disponible en Jellyfin!\u003c/b\u003e\\n\\n${label}\\n\\nYa puedes verla cuando gustes 🍿${expUserLine}`;\n    const adminText = m.notifyUser\n      ? `✅ \u003cb\u003eDisponible en Jellyfin\u003c/b\u003e\\n\\n${label}\\n👤 Solicitada por: \u003cb\u003e${esc(m.requesterName)}\u003c/b\u003e \u003ci\u003e(notificado ✅)\u003c/i\u003e${expAdminLine}`\n      : userText;\n    return {\n      shouldNotify: true,\n      phase: \u0027movie_available\u0027,\n      hitId: m.hitId,\n      keepCb: `keep|${m.hitId}`,\n      nextStatus: \u0027available\u0027,\n      nextLastEp: 0,\n      nextExpiresAt,\n      nextKeepForever: isProtected,\n      adminChatId: m.adminChatId,\n      requesterChatId: m.requesterChatId,\n      notifyUser: m.notifyUser,\n      jfUrl: m.jfUrl,\n      userText,\n      adminText\n    };\n  }\n\n  // 2) Serie: contar episodios reales en Jellyfin y emitidos hasta hoy en TMDB (hora centro México)\n  const tmdb = $(\u0027Fetch TMDB Season Episodes\u0027).first().json?.body || {};\n  const jfEpsResp = $(\u0027Fetch Jellyfin Season Episodes\u0027).first().json?.body || {};\n  const jfItems = Array.isArray(jfEpsResp.Items) ? jfEpsResp.Items : [];\n  const epNums = new Set();\n  for (const it of jfItems) {\n    const n = Number(it?.IndexNumber);\n    if (Number.isInteger(n) \u0026\u0026 n \u003e= 1) epNums.add(n);\n  }\n  if (m.episodeNum \u003e= 1) epNums.add(m.episodeNum);\n  const jfCount = epNums.size;\n  const maxJfEp = epNums.size \u003e 0 ? Math.max(...epNums) : m.episodeNum;\n\n  const todayStr = nowLocal.toISODate();\n  const tmdbEps = Array.isArray(tmdb.episodes) ? tmdb.episodes.filter(e =\u003e Number(e?.episode_number) \u003e= 1) : [];\n  const totalEps = tmdbEps.length \u003e 0 ? tmdbEps.length : Math.max(jfCount, m.episodeNum || 1);\n  const airedUpToToday = tmdbEps.filter(e =\u003e e.air_date \u0026\u0026 String(e.air_date) \u003c= todayStr).length;\n  const airedBeforeToday = tmdbEps.filter(e =\u003e e.air_date \u0026\u0026 String(e.air_date) \u003c todayStr).length;\n  const airedTodayNums = tmdbEps\n    .filter(e =\u003e e.air_date \u0026\u0026 String(e.air_date) === todayStr)\n    .map(e =\u003e Number(e.episode_number));\n  const hasTodaysEp = airedTodayNums.length === 0 || airedTodayNums.some(n =\u003e epNums.has(n));\n  const targetAired = Math.max(1, hasTodaysEp ? (airedUpToToday || 1) : (airedBeforeToday || airedUpToToday || 1));\n  const isSeasonComplete = tmdbEps.length \u003e 0 \u0026\u0026 jfCount \u003e= totalEps \u0026\u0026 airedUpToToday \u003e= totalEps;\n  const seasonLabel = `📺 \u003cb\u003e${esc(m.title)}\u003c/b\u003e${yrTxt} — \u003cb\u003eTemporada ${esc(m.season)}\u003c/b\u003e`;\n\n  // Fase 2: la temporada ya estaba en tracking -\u003e avisar solo si llegó un episodio nuevo (\u003e lastNotifiedEpisode)\n  if (m.status === \u0027tracking\u0027) {\n    if (m.episodeNum \u003c= m.lastNotifiedEpisode) {\n      return { shouldNotify: false, phase: \u0027skip_already_notified_ep\u0027, jfCount, totalEps, episodeNum: m.episodeNum, lastNotifiedEpisode: m.lastNotifiedEpisode };\n    }\n    const tmdbEpObj = tmdbEps.find(e =\u003e Number(e.episode_number) === m.episodeNum) || null;\n    const epTitleRaw = String(tmdbEpObj?.name || m.episodeName || \u0027\u0027).trim();\n    const epTitleTxt = epTitleRaw ? ` — \u003ci\u003e${esc(epTitleRaw)}\u003c/i\u003e` : \u0027\u0027;\n    const code = `T${esc(m.season)}E${pad(m.episodeNum)}`;\n    const nextStatus = isSeasonComplete ? \u0027available\u0027 : \u0027tracking\u0027;\n    const nextLastEp = Math.max(m.lastNotifiedEpisode, m.episodeNum, maxJfEp);\n\n    const progressLine = isSeasonComplete\n      ? `\\n✅ ¡Temporada ${esc(m.season)} completa (\u003cb\u003e${jfCount} de ${totalEps} capítulos\u003c/b\u003e)! 🍿`\n      : `\\n📦 \u003cb\u003e${jfCount} de ${totalEps} capítulos\u003c/b\u003e disponibles 🍿`;\n    const userText = `🆕 \u003cb\u003e¡Nuevo capítulo disponible en Jellyfin!\u003c/b\u003e\\n\\n📺 \u003cb\u003e${esc(m.title)}\u003c/b\u003e${yrTxt}\\n🎬 \u003cb\u003e${code}\u003c/b\u003e${epTitleTxt}${progressLine}${expUserLine}`;\n    const adminHeader = isSeasonComplete\n      ? `🆕 \u003cb\u003eNuevo capítulo en Jellyfin (${jfCount}/${totalEps} · completa)\u003c/b\u003e`\n      : `🆕 \u003cb\u003eNuevo capítulo en Jellyfin (${jfCount}/${totalEps})\u003c/b\u003e`;\n    const adminText = m.notifyUser\n      ? `${adminHeader}\\n📺 \u003cb\u003e${esc(m.title)}\u003c/b\u003e — \u003cb\u003e${code}\u003c/b\u003e · \u003cb\u003e${esc(m.requesterName)}\u003c/b\u003e \u003ci\u003e(notificado ✅)\u003c/i\u003e${expAdminLine}`\n      : userText;\n\n    return {\n      shouldNotify: true,\n      phase: \u0027tv_new_episode\u0027,\n      hitId: m.hitId,\n      keepCb: `keep|${m.hitId}`,\n      nextStatus,\n      nextLastEp,\n      nextExpiresAt,\n      nextKeepForever: isProtected,\n      adminChatId: m.adminChatId,\n      requesterChatId: m.requesterChatId,\n      notifyUser: m.notifyUser,\n      jfUrl: m.jfUrl,\n      userText,\n      adminText\n    };\n  }\n\n  // Fase 1: lote inicial (espera a que estén descargados todos los capítulos emitidos hasta la fecha)\n  if (jfCount \u003c targetAired) {\n    return { shouldNotify: false, phase: \u0027waiting_initial_batch\u0027, jfCount, targetAired, totalEps, airedUpToToday };\n  }\n\n  const nextStatus = isSeasonComplete ? \u0027available\u0027 : \u0027tracking\u0027;\n  const nextLastEp = maxJfEp;\n  const capWord = jfCount === 1 ? \u0027capítulo disponible\u0027 : \u0027capítulos disponibles\u0027;\n  const detailLine = isSeasonComplete\n    ? `✅ Temporada completa (\u003cb\u003e${jfCount} ${jfCount === 1 ? \u0027capítulo\u0027 : \u0027capítulos\u0027}\u003c/b\u003e). Ya puedes verla cuando gustes 🍿`\n    : `📦 \u003cb\u003e${jfCount} de ${totalEps}\u003c/b\u003e ${capWord} \u003ci\u003e(te avisaré en cuanto salga el siguiente)\u003c/i\u003e 🍿`;\n\n  const userText = `🎉 \u003cb\u003e¡Ya está disponible en Jellyfin!\u003c/b\u003e\\n\\n${seasonLabel}\\n${detailLine}${expUserLine}`;\n  const adminBadge = isSeasonComplete ? \u0027completa\u0027 : `${jfCount}/${totalEps} eps`;\n  const adminText = m.notifyUser\n    ? `✅ \u003cb\u003eDisponible en Jellyfin (${adminBadge})\u003c/b\u003e\\n\\n${seasonLabel}\\n👤 Solicitada por: \u003cb\u003e${esc(m.requesterName)}\u003c/b\u003e \u003ci\u003e(notificado ✅)\u003c/i\u003e${expAdminLine}`\n    : userText;\n\n  return {\n    shouldNotify: true,\n    phase: isSeasonComplete ? \u0027tv_complete_batch\u0027 : \u0027tv_partial_batch\u0027,\n    hitId: m.hitId,\n    keepCb: `keep|${m.hitId}`,\n    nextStatus,\n    nextLastEp,\n    nextExpiresAt,\n    nextKeepForever: isProtected,\n    adminChatId: m.adminChatId,\n    requesterChatId: m.requesterChatId,\n    notifyUser: m.notifyUser,\n    jfUrl: m.jfUrl,\n    userText,\n    adminText\n  };\n})() }}"
-                                                                                 }
-                                                                             ]
-                                                         },
-                                         "includeOtherFields":  false,
-                                         "mode":  "manual"
-                                     },
-                      "executeOnce":  true
-                  },
-                  {
                       "id":  "26f2c1b5-b763-46c9-844d-af594989437d",
                       "name":  "Should Notify Now?",
                       "type":  "n8n-nodes-base.if",
@@ -506,7 +481,7 @@
                                                             "conditions":  [
                                                                                {
                                                                                    "id":  "c-should-notify",
-                                                                                   "leftValue":  "={{ Boolean($(\u0027Evaluate Notification Decision\u0027).first().json.decision?.shouldNotify) }}",
+                                                                                   "leftValue":  "={{ Boolean($(\u0027Evaluate Notification Decision\u0027).item.json.decision?.shouldNotify) }}",
                                                                                    "operator":  {
                                                                                                     "operation":  "true",
                                                                                                     "singleValue":  true,
@@ -541,7 +516,7 @@
                                                                   "appendAttribution":  false,
                                                                   "parse_mode":  "HTML"
                                                               },
-                                         "chatId":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.adminChatId }}",
+                                         "chatId":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.adminChatId }}",
                                          "inlineKeyboard":  {
                                                                 "rows":  [
                                                                              {
@@ -549,13 +524,13 @@
                                                                                              "buttons":  [
                                                                                                              {
                                                                                                                  "additionalFields":  {
-                                                                                                                                          "url":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.jfUrl }}"
+                                                                                                                                          "url":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.jfUrl }}"
                                                                                                                                       },
                                                                                                                  "text":  "▶️ Ver en Jellyfin"
                                                                                                              },
                                                                                                              {
                                                                                                                  "additionalFields":  {
-                                                                                                                                          "callback_data":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.keepCb }}"
+                                                                                                                                          "callback_data":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.keepCb }}"
                                                                                                                                       },
                                                                                                                  "text":  "📌 Conservar"
                                                                                                              }
@@ -567,7 +542,7 @@
                                          "operation":  "sendMessage",
                                          "replyMarkup":  "inlineKeyboard",
                                          "resource":  "message",
-                                         "text":  "={{ $(\u0027Evaluate Notification Decision\u0027).first().json.decision.adminText }}"
+                                         "text":  "={{ $(\u0027Evaluate Notification Decision\u0027).item.json.decision.adminText }}"
                                      },
                       "onError":  "continueRegularOutput",
                       "credentials":  {
@@ -576,6 +551,21 @@
                                                               "name":  "Telegram account"
                                                           }
                                       }
+                  },
+                  {
+                      "id":  "6b361673-ed3f-4028-ace9-76814b7ea77d",
+                      "name":  "Evaluate Notification Decision",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1840,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "// Decide notificación inteligente multi-usuario: película inmediata (3d invitados), serie Fase 1/Fase 2 (7d invitados) + protección heredada\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst pad = (n) =\u003e String(Number(n) || 0).padStart(2, \u00270\u0027);\nconst months = [\u0027ene\u0027,\u0027feb\u0027,\u0027mar\u0027,\u0027abr\u0027,\u0027may\u0027,\u0027jun\u0027,\u0027jul\u0027,\u0027ago\u0027,\u0027sep\u0027,\u0027oct\u0027,\u0027nov\u0027,\u0027dic\u0027];\nconst tz = \u0027America/Mexico_City\u0027;\nconst nowLocal = DateTime.now().setZone(tz);\n\nconst m = $(\u0027Match Active Request\u0027).first()?.json?.match || {};\nconst hits = Array.isArray(m.hits) ? m.hits : [];\nif (!m.found || hits.length === 0) {\n  return [{ json: { decision: { shouldNotify: false, phase: \u0027no_hits\u0027 } } }];\n}\n\nconst decisions = [];\n\n// 1) Película: aviso inmediato y cierre en available para CADA solicitante empatado\nif (m.mediaType === \u0027movie\u0027) {\n  for (const h of hits) {\n    const yrTxt = h.year ? ` (${esc(h.year)})` : (m.year ? ` (${esc(m.year)})` : \u0027\u0027);\n    const isProtected = !h.notifyUser || Boolean(h.keepForever) || Boolean(m.anyProtected);\n    const retentionDays = 3;\n    const expDt = isProtected ? null : nowLocal.plus({ days: retentionDays });\n    const nextExpiresAt = expDt ? expDt.toISO() : \u0027\u0027;\n    const expDateHuman = expDt ? `${expDt.day} ${months[expDt.month - 1]}` : \u0027\u0027;\n    const expUserLine = !isProtected\n      ? `\\n⏳ \u003ci\u003eDisponible en el servidor por \u003cb\u003e${retentionDays} días\u003c/b\u003e (hasta el ${expDateHuman}).\u003c/i\u003e`\n      : \u0027\u0027;\n    const expAdminLine = !isProtected\n      ? `\\n⏳ Expira el \u003cb\u003e${expDateHuman}\u003c/b\u003e (${retentionDays} días) — pulsa \u003cb\u003e📌 Conservar\u003c/b\u003e si quieres dejarla fija.`\n      : \u0027\\n📌 \u003ci\u003eProtegida (sin fecha de borrado automático).\u003c/i\u003e\u0027;\n\n    const label = `🎬 \u003cb\u003e${esc(h.title || m.title)}\u003c/b\u003e${yrTxt}`;\n    const userText = `🎉 \u003cb\u003e¡Ya está disponible en Jellyfin!\u003c/b\u003e\\n\\n${label}\\n\\nYa puedes verla cuando gustes 🍿${expUserLine}`;\n    const adminText = h.notifyUser\n      ? `✅ \u003cb\u003eDisponible en Jellyfin\u003c/b\u003e\\n\\n${label}\\n👤 Solicitada por: \u003cb\u003e${esc(h.requesterName)}\u003c/b\u003e \u003ci\u003e(notificado ✅)\u003c/i\u003e${expAdminLine}`\n      : userText;\n\n    decisions.push({\n      json: {\n        decision: {\n          shouldNotify: true,\n          phase: \u0027movie_available\u0027,\n          hitId: h.hitId,\n          keepCb: `keep|${h.hitId}`,\n          nextStatus: \u0027available\u0027,\n          nextLastEp: 0,\n          nextExpiresAt,\n          nextKeepForever: isProtected,\n          adminChatId: m.adminChatId,\n          requesterChatId: h.requesterChatId,\n          notifyUser: h.notifyUser,\n          jfUrl: m.jfUrl,\n          userText,\n          adminText\n        }\n      }\n    });\n  }\n  return decisions;\n}\n\n// 2) Serie: contar episodios reales en Jellyfin y emitidos hasta hoy en TMDB (una sola vez para todos los solicitantes)\nconst tmdb = $(\u0027Fetch TMDB Season Episodes\u0027).first()?.json?.body || {};\nconst jfEpsResp = $(\u0027Fetch Jellyfin Season Episodes\u0027).first()?.json?.body || {};\nconst jfItems = Array.isArray(jfEpsResp.Items) ? jfEpsResp.Items : [];\nconst epNums = new Set();\nfor (const it of jfItems) {\n  const n = Number(it?.IndexNumber);\n  if (Number.isInteger(n) \u0026\u0026 n \u003e= 1) epNums.add(n);\n}\nif (m.episodeNum \u003e= 1) epNums.add(m.episodeNum);\nconst jfCount = epNums.size;\nconst maxJfEp = epNums.size \u003e 0 ? Math.max(...epNums) : m.episodeNum;\n\nconst todayStr = nowLocal.toISODate();\nconst tmdbEps = Array.isArray(tmdb.episodes) ? tmdb.episodes.filter(e =\u003e Number(e?.episode_number) \u003e= 1) : [];\nconst totalEps = tmdbEps.length \u003e 0 ? tmdbEps.length : Math.max(jfCount, m.episodeNum || 1);\nconst airedUpToToday = tmdbEps.filter(e =\u003e e.air_date \u0026\u0026 String(e.air_date) \u003c= todayStr).length;\nconst airedBeforeToday = tmdbEps.filter(e =\u003e e.air_date \u0026\u0026 String(e.air_date) \u003c todayStr).length;\nconst airedTodayNums = tmdbEps\n  .filter(e =\u003e e.air_date \u0026\u0026 String(e.air_date) === todayStr)\n  .map(e =\u003e Number(e.episode_number));\nconst hasTodaysEp = airedTodayNums.length === 0 || airedTodayNums.some(n =\u003e epNums.has(n));\nconst targetAired = Math.max(1, hasTodaysEp ? (airedUpToToday || 1) : (airedBeforeToday || airedUpToToday || 1));\nconst isSeasonComplete = tmdbEps.length \u003e 0 \u0026\u0026 jfCount \u003e= totalEps \u0026\u0026 airedUpToToday \u003e= totalEps;\n\nfor (const h of hits) {\n  const yrTxt = h.year ? ` (${esc(h.year)})` : (m.year ? ` (${esc(m.year)})` : \u0027\u0027);\n  const seasonVal = h.season || m.season;\n  const isProtected = !h.notifyUser || Boolean(h.keepForever) || Boolean(m.anyProtected);\n  const retentionDays = 7;\n  const expDt = isProtected ? null : nowLocal.plus({ days: retentionDays });\n  const nextExpiresAt = expDt ? expDt.toISO() : \u0027\u0027;\n  const expDateHuman = expDt ? `${expDt.day} ${months[expDt.month - 1]}` : \u0027\u0027;\n  const expUserLine = !isProtected\n    ? `\\n⏳ \u003ci\u003eDisponible en el servidor por \u003cb\u003e${retentionDays} días\u003c/b\u003e (hasta el ${expDateHuman}).\u003c/i\u003e`\n    : \u0027\u0027;\n  const expAdminLine = !isProtected\n    ? `\\n⏳ Expira el \u003cb\u003e${expDateHuman}\u003c/b\u003e (${retentionDays} días) — pulsa \u003cb\u003e📌 Conservar\u003c/b\u003e si quieres dejarla fija.`\n    : \u0027\\n📌 \u003ci\u003eProtegida (sin fecha de borrado automático).\u003c/i\u003e\u0027;\n\n  const seasonLabel = `📺 \u003cb\u003e${esc(h.title || m.title)}\u003c/b\u003e${yrTxt} — \u003cb\u003eTemporada ${esc(seasonVal)}\u003c/b\u003e`;\n\n  if (h.status === \u0027tracking\u0027) {\n    if (m.episodeNum \u003c= h.lastNotifiedEpisode) continue;\n    const tmdbEpObj = tmdbEps.find(e =\u003e Number(e.episode_number) === m.episodeNum) || null;\n    const epTitleRaw = String(tmdbEpObj?.name || m.episodeName || \u0027\u0027).trim();\n    const epTitleTxt = epTitleRaw ? ` — \u003ci\u003e${esc(epTitleRaw)}\u003c/i\u003e` : \u0027\u0027;\n    const code = `T${esc(seasonVal)}E${pad(m.episodeNum)}`;\n    const nextStatus = isSeasonComplete ? \u0027available\u0027 : \u0027tracking\u0027;\n    const nextLastEp = Math.max(h.lastNotifiedEpisode, m.episodeNum, maxJfEp);\n    const progressLine = isSeasonComplete\n      ? `\\n✅ ¡Temporada ${esc(seasonVal)} completa (\u003cb\u003e${jfCount} de ${totalEps} capítulos\u003c/b\u003e)! 🍿`\n      : `\\n📦 \u003cb\u003e${jfCount} de ${totalEps} capítulos\u003c/b\u003e disponibles 🍿`;\n    const userText = `🆕 \u003cb\u003e¡Nuevo capítulo disponible en Jellyfin!\u003c/b\u003e\\n\\n📺 \u003cb\u003e${esc(h.title || m.title)}\u003c/b\u003e${yrTxt}\\n🎬 \u003cb\u003e${code}\u003c/b\u003e${epTitleTxt}${progressLine}${expUserLine}`;\n    const adminHeader = isSeasonComplete\n      ? `🆕 \u003cb\u003eNuevo capítulo en Jellyfin (${jfCount}/${totalEps} · completa)\u003c/b\u003e`\n      : `🆕 \u003cb\u003eNuevo capítulo en Jellyfin (${jfCount}/${totalEps})\u003c/b\u003e`;\n    const adminText = h.notifyUser\n      ? `${adminHeader}\\n📺 \u003cb\u003e${esc(h.title || m.title)}\u003c/b\u003e — \u003cb\u003e${code}\u003c/b\u003e · \u003cb\u003e${esc(h.requesterName)}\u003c/b\u003e \u003ci\u003e(notificado ✅)\u003c/i\u003e${expAdminLine}`\n      : userText;\n\n    decisions.push({\n      json: {\n        decision: {\n          shouldNotify: true,\n          phase: \u0027tv_new_episode\u0027,\n          hitId: h.hitId,\n          keepCb: `keep|${h.hitId}`,\n          nextStatus,\n          nextLastEp,\n          nextExpiresAt,\n          nextKeepForever: isProtected,\n          adminChatId: m.adminChatId,\n          requesterChatId: h.requesterChatId,\n          notifyUser: h.notifyUser,\n          jfUrl: m.jfUrl,\n          userText,\n          adminText\n        }\n      }\n    });\n    continue;\n  }\n\n  // Fase 1: lote inicial\n  if (jfCount \u003c targetAired) continue;\n\n  const nextStatus = isSeasonComplete ? \u0027available\u0027 : \u0027tracking\u0027;\n  const nextLastEp = maxJfEp;\n  const capWord = jfCount === 1 ? \u0027capítulo disponible\u0027 : \u0027capítulos disponibles\u0027;\n  const detailLine = isSeasonComplete\n    ? `✅ Temporada completa (\u003cb\u003e${jfCount} ${jfCount === 1 ? \u0027capítulo\u0027 : \u0027capítulos\u0027}\u003c/b\u003e). Ya puedes verla cuando gustes 🍿`\n    : `📦 \u003cb\u003e${jfCount} de ${totalEps}\u003c/b\u003e ${capWord} \u003ci\u003e(te avisaré en cuanto salga el siguiente)\u003c/i\u003e 🍿`;\n  const userText = `🎉 \u003cb\u003e¡Ya está disponible en Jellyfin!\u003c/b\u003e\\n\\n${seasonLabel}\\n${detailLine}${expUserLine}`;\n  const adminBadge = isSeasonComplete ? \u0027completa\u0027 : `${jfCount}/${totalEps} eps`;\n  const adminText = h.notifyUser\n    ? `✅ \u003cb\u003eDisponible en Jellyfin (${adminBadge})\u003c/b\u003e\\n\\n${seasonLabel}\\n👤 Solicitada por: \u003cb\u003e${esc(h.requesterName)}\u003c/b\u003e \u003ci\u003e(notificado ✅)\u003c/i\u003e${expAdminLine}`\n    : userText;\n\n  decisions.push({\n    json: {\n      decision: {\n        shouldNotify: true,\n        phase: isSeasonComplete ? \u0027tv_complete_batch\u0027 : \u0027tv_partial_batch\u0027,\n        hitId: h.hitId,\n        keepCb: `keep|${h.hitId}`,\n        nextStatus,\n        nextLastEp,\n        nextExpiresAt,\n        nextKeepForever: isProtected,\n        adminChatId: m.adminChatId,\n        requesterChatId: h.requesterChatId,\n        notifyUser: h.notifyUser,\n        jfUrl: m.jfUrl,\n        userText,\n        adminText\n      }\n    }\n  });\n}\n\nif (decisions.length === 0) {\n  return [{ json: { decision: { shouldNotify: false, phase: \u0027waiting_or_already_notified\u0027, jfCount, targetAired, totalEps, airedUpToToday } } }];\n}\nreturn decisions;",
+                                         "mode":  "runOnceForAllItems"
+                                     },
+                      "notes":  "Multi-user fan-out: emits 1 decision item per matched request row (movie or TV phase 1/2), inheriting admin/keepForever protection across shared titles."
                   }
               ],
     "connections":  {
@@ -685,28 +675,6 @@
                                                                         ]
                                                                     ]
                                                        },
-                        "Fetch Jellyfin Season Episodes":  {
-                                                               "main":  [
-                                                                            [
-                                                                                {
-                                                                                    "node":  "Evaluate Notification Decision",
-                                                                                    "type":  "main",
-                                                                                    "index":  0
-                                                                                }
-                                                                            ]
-                                                                        ]
-                                                           },
-                        "Evaluate Notification Decision":  {
-                                                               "main":  [
-                                                                            [
-                                                                                {
-                                                                                    "node":  "Should Notify Now?",
-                                                                                    "type":  "main",
-                                                                                    "index":  0
-                                                                                }
-                                                                            ]
-                                                                        ]
-                                                           },
                         "Should Notify Now?":  {
                                                    "main":  [
                                                                 [
@@ -723,6 +691,28 @@
                                                                             [
                                                                                 {
                                                                                     "node":  "Send Guest Copy to Admin",
+                                                                                    "type":  "main",
+                                                                                    "index":  0
+                                                                                }
+                                                                            ]
+                                                                        ]
+                                                           },
+                        "Fetch Jellyfin Season Episodes":  {
+                                                               "main":  [
+                                                                            [
+                                                                                {
+                                                                                    "node":  "Evaluate Notification Decision",
+                                                                                    "type":  "main",
+                                                                                    "index":  0
+                                                                                }
+                                                                            ]
+                                                                        ]
+                                                           },
+                        "Evaluate Notification Decision":  {
+                                                               "main":  [
+                                                                            [
+                                                                                {
+                                                                                    "node":  "Should Notify Now?",
                                                                                     "type":  "main",
                                                                                     "index":  0
                                                                                 }
@@ -764,7 +754,7 @@
                                              "Send Guest Copy to Admin",
                                              "Send Instant Available to Admin"
                                          ],
-                           "description":  "Evaluates aired-to-date TV batch, guest 3d/7d expiration, updates jellybot_requests, and alerts user + admin (with Conservar button)."
+                           "description":  "Evaluates aired-to-date TV batch and multi-user decisions, updates every matched jellybot_requests row, and alerts all users + admin."
                        }
                    ]
 }

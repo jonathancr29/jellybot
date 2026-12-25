@@ -325,7 +325,8 @@
                      "executionOrder":  "v1",
                      "availableInMCP":  true,
                      "timezone":  "America/Mexico_City",
-                     "errorWorkflow":  "QoU5pg7r56mWUqYC"
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "saveDataSuccessExecution":  "none"
                  },
     "nodeGroups":  [
                        {

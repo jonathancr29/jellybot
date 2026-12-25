@@ -318,6 +318,31 @@
                                                                                          },
                                                                           "outputKey":  "ofrecerreciclaje",
                                                                           "renameOutput":  true
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "combinator":  "and",
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "adm-panel",
+                                                                                                                    "leftValue":  "={{ Boolean($(\u0027Contexto y configuración\u0027).first().json.ctx?.isAdminPanelCmd) }}",
+                                                                                                                    "operator":  {
+                                                                                                                                     "operation":  "true",
+                                                                                                                                     "singleValue":  true,
+                                                                                                                                     "type":  "boolean"
+                                                                                                                                 },
+                                                                                                                    "rightValue":  ""
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  2
+                                                                                                         }
+                                                                                         },
+                                                                          "outputKey":  "admin_panel",
+                                                                          "renameOutput":  true
                                                                       }
                                                                   ]
                                                    },
@@ -346,6 +371,9 @@
                                                                   "parse_mode":  "HTML"
                                                               }
                                      },
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -413,37 +441,10 @@
                                        -320
                                    ],
                       "parameters":  {
-                                         "jsCode":  "// Combina usuarios de jellybot_users con sus cuotas en vivo de Seerr (Get Seerr User Quota), reciclaje y zona horaria\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst numEmoji = (n) =\u003e {\n  const v = Math.max(0, Math.floor(Number(n) || 0));\n  if (v === 10) return \u0027🔟\u0027;\n  const d = [\u00270️⃣\u0027,\u00271️⃣\u0027,\u00272️⃣\u0027,\u00273️⃣\u0027,\u00274️⃣\u0027,\u00275️⃣\u0027,\u00276️⃣\u0027,\u00277️⃣\u0027,\u00278️⃣\u0027,\u00279️⃣\u0027];\n  return String(v).split(\u0027\u0027).map((ch) =\u003e d[Number(ch)] ?? ch).join(\u0027\u0027);\n};\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst tz = \u0027America/Mexico_City\u0027;\nconst daily = ctx.dailyQuotaLimit || 5;\nconst cap = ctx.maxQuotaCap || 10;\nconst todayStart = DateTime.now().setZone(tz).startOf(\u0027day\u0027);\n\nconst calcBal = (u) =\u003e {\n  const winDt = u?.windowStart ? DateTime.fromISO(u.windowStart).setZone(tz) : null;\n  const hasWin = Boolean(winDt \u0026\u0026 winDt.isValid);\n  const hasBal = u?.queryBalance !== null \u0026\u0026 u?.queryBalance !== undefined \u0026\u0026 u?.queryBalance !== \u0027\u0027 \u0026\u0026 Number.isFinite(Number(u.queryBalance));\n  const usedLegacy = Number(u?.queriesToday) || 0;\n  if (!hasWin) return hasBal ? Math.max(0, Number(u.queryBalance)) : daily;\n  const days = Math.max(0, Math.round(todayStart.diff(winDt.startOf(\u0027day\u0027), \u0027days\u0027).days));\n  const base = hasBal ? Math.max(0, Number(u.queryBalance)) : Math.max(0, daily - usedLegacy);\n  if (days === 0) return base;\n  return Math.max(base, Math.min(cap, base + days * daily));\n};\n\nconst fmtQ = (icon, q) =\u003e {\n  if (!q || !q.hasLimit) return `${icon} \u003cb\u003e♾️\u003c/b\u003e`;\n  return `${icon} \u003cb\u003e${Math.max(0, Number(q.remaining ?? 0))}/${Number(q.limit)}\u003c/b\u003e (${Number(q.days || 7)}d)`;\n};\n\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json);\nconst quotas = $input.all().map((i) =\u003e i.json);\n\nconst entries = users\n  .map((u, idx) =\u003e ({ u, q: quotas[idx] || {} }))\n  .filter((e) =\u003e e.u \u0026\u0026 e.u.chatId);\n\nif (entries.length === 0) {\n  return [{ json: { msgText: \u0027👥 No hay usuarios registrados en \u003ccode\u003ejellybot_users\u003c/code\u003e.\u0027 } }];\n}\n\nconst lines = entries.map(({ u, q }) =\u003e {\n  const isAdm = String(u.chatId) === String(ctx.adminChatId);\n  const linked = Boolean(String(u.jellyfinUserId || \u0027\u0027).trim());\n  const hasAccess = isAdm || (Boolean(u.isAllowed) \u0026\u0026 linked);\n  const icon = hasAccess ? \u0027✅\u0027 : (u.accessStatus === \u0027pending\u0027 ? \u0027⏳\u0027 : \u0027❌\u0027);\n  const jfTag = u.jellyfinUserName ? ` (\u003ccode\u003e${esc(u.jellyfinUserName)}\u003c/code\u003e)` : \u0027\u0027;\n  const seerrTag = u.seerrUserId ? `Seerr \u003ccode\u003e#${esc(u.seerrUserId)}\u003c/code\u003e` : \u0027sin Seerr\u0027;\n  const quotaTxt = (isAdm || u.isUnlimited) ? \u0027♾️ \u003cb\u003eIlimitado\u003c/b\u003e\u0027 : `${numEmoji(calcBal(u))}/${numEmoji(cap)} IA`;\n\n  const pts = Math.max(0, Math.min(10, Math.floor(Number(u.recyclePoints) || 0)));\n  const tier = pts \u003e= 10 ? 2 : (pts \u003e= 5 ? 1 : 0);\n  const tierTag = tier === 2 ? \u0027🥇 Oro\u0027 : (tier === 1 ? \u0027🥈 Plata\u0027 : \u0027🌱 Base\u0027);\n  const recTxt = isAdm ? \u0027\u0027 : ` · ♻️ \u003cb\u003e${pts}/10\u003c/b\u003e (${tierTag})`;\n\n  const customTz = String(u.timezone || \u0027\u0027).trim();\n  const tzTxt = customTz \u0026\u0026 customTz !== tz ? ` · 🕒 \u003ccode\u003e${esc(customTz)}\u003c/code\u003e` : \u0027\u0027;\n\n  let seerrLine = \u0027  📥 Seerr: \u003ci\u003esin vincular\u003c/i\u003e\u0027;\n  if (u.seerrUserId) {\n    seerrLine = q?.ok\n      ? `  📥 Seerr: ${fmtQ(\u0027🎬\u0027, q.movie)} · ${fmtQ(\u0027📺\u0027, q.tv)}`\n      : \u0027  📥 Seerr: ⚠️ \u003ci\u003eno disponible\u003c/i\u003e\u0027;\n  }\n\n  return `• ${icon} \u003cb\u003e${esc(u.userName || \u0027Sin nombre\u0027)}\u003c/b\u003e${jfTag} · ${seerrTag}\\n  💬 ${quotaTxt}${recTxt}${tzTxt}\\n${seerrLine}\\n  🆔 \u003ccode\u003e${esc(u.chatId)}\u003c/code\u003e`;\n});\n\nconst msgText = `👥 \u003cb\u003eUsuarios registrados en JellyBot (${entries.length})\u003c/b\u003e\\n\\n${lines.join(\u0027\\n\\n\u0027)}\\n\\n💡 \u003cb\u003eComandos admin:\u003c/b\u003e\\n• \u003ccode\u003e/resetcuota \u0026lt;usuario|todos\u0026gt; [n]\u003c/code\u003e (IA)\\n• \u003ccode\u003e/cuotaseerr \u0026lt;usuario\u0026gt; \u0026lt;peli|serie\u0026gt; \u0026lt;limite|0|default\u0026gt; [dias]\u003c/code\u003e\\n• \u003ccode\u003e/movcuota\u003c/code\u003e · \u003ccode\u003e/tvcuota\u003c/code\u003e · \u003ccode\u003e/asignar\u003c/code\u003e`;\n\nreturn [{ json: { msgText } }];",
+                                         "jsCode":  "// Combina usuarios de jellybot_users con sus cuotas en vivo de Seerr (Get Seerr User Quota), ReciCard y zona horaria\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst numEmoji = (n) =\u003e {\n  const v = Math.max(0, Math.floor(Number(n) || 0));\n  if (v === 10) return \u0027🔟\u0027;\n  const d = [\u00270️⃣\u0027,\u00271️⃣\u0027,\u00272️⃣\u0027,\u00273️⃣\u0027,\u00274️⃣\u0027,\u00275️⃣\u0027,\u00276️⃣\u0027,\u00277️⃣\u0027,\u00278️⃣\u0027,\u00279️⃣\u0027];\n  return String(v).split(\u0027\u0027).map((ch) =\u003e d[Number(ch)] ?? ch).join(\u0027\u0027);\n};\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst tz = \u0027America/Mexico_City\u0027;\nconst daily = ctx.dailyQuotaLimit || 5;\nconst cap = ctx.maxQuotaCap || 10;\nconst todayStart = DateTime.now().setZone(tz).startOf(\u0027day\u0027);\n\nconst calcBal = (u) =\u003e {\n  const winDt = u?.windowStart ? DateTime.fromISO(u.windowStart).setZone(tz) : null;\n  const hasWin = Boolean(winDt \u0026\u0026 winDt.isValid);\n  const hasBal = u?.queryBalance !== null \u0026\u0026 u?.queryBalance !== undefined \u0026\u0026 u?.queryBalance !== \u0027\u0027 \u0026\u0026 Number.isFinite(Number(u.queryBalance));\n  const usedLegacy = Number(u?.queriesToday) || 0;\n  if (!hasWin) return hasBal ? Math.max(0, Number(u.queryBalance)) : daily;\n  const days = Math.max(0, Math.round(todayStart.diff(winDt.startOf(\u0027day\u0027), \u0027days\u0027).days));\n  const base = hasBal ? Math.max(0, Number(u.queryBalance)) : Math.max(0, daily - usedLegacy);\n  if (days === 0) return base;\n  return Math.max(base, Math.min(cap, base + days * daily));\n};\n\nconst fmtQ = (icon, q) =\u003e {\n  if (!q || !q.hasLimit) return `${icon} \u003cb\u003e♾️\u003c/b\u003e`;\n  return `${icon} \u003cb\u003e${Math.max(0, Number(q.remaining ?? 0))}/${Number(q.limit)}\u003c/b\u003e (${Number(q.days || 7)}d)`;\n};\n\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json);\nconst quotas = $input.all().map((i) =\u003e i.json);\n\nconst entries = users\n  .map((u, idx) =\u003e ({ u, q: quotas[idx] || {} }))\n  .filter((e) =\u003e e.u \u0026\u0026 e.u.chatId);\n\nif (entries.length === 0) {\n  return [{ json: { msgText: \u0027👥 No hay usuarios registrados en \u003ccode\u003ejellybot_users\u003c/code\u003e.\u0027 } }];\n}\n\nconst lines = entries.map(({ u, q }) =\u003e {\n  const isAdm = String(u.chatId) === String(ctx.adminChatId);\n  const linked = Boolean(String(u.jellyfinUserId || \u0027\u0027).trim());\n  const hasAccess = isAdm || (Boolean(u.isAllowed) \u0026\u0026 linked);\n  const icon = hasAccess ? \u0027✅\u0027 : (u.accessStatus === \u0027pending\u0027 ? \u0027⏳\u0027 : \u0027❌\u0027);\n  const jfTag = u.jellyfinUserName ? ` (\u003ccode\u003e${esc(u.jellyfinUserName)}\u003c/code\u003e)` : \u0027\u0027;\n  const seerrTag = u.seerrUserId ? `Seerr \u003ccode\u003e#${esc(u.seerrUserId)}\u003c/code\u003e` : \u0027sin Seerr\u0027;\n  const quotaTxt = (isAdm || u.isUnlimited) ? \u0027♾️ \u003cb\u003eIlimitado\u003c/b\u003e\u0027 : `${numEmoji(calcBal(u))}/${numEmoji(cap)} IA`;\n\n  const pts = Math.max(0, Math.min(10, Math.floor(Number(u.recyclePoints) || 0)));\n  const tier = pts \u003e= 10 ? 2 : (pts \u003e= 5 ? 1 : 0);\n  const tierTag = tier === 2 ? \u0027🥇 Oro\u0027 : (tier === 1 ? \u0027🥈 Plata\u0027 : \u0027🌱 Base\u0027);\n  const recTxt = isAdm ? \u0027\u0027 : ` · ♻️ \u003cb\u003e${pts}/10\u003c/b\u003e (${tierTag})`;\n\n  const customTz = String(u.timezone || \u0027\u0027).trim();\n  const tzTxt = customTz \u0026\u0026 customTz !== tz ? ` · 🕒 \u003ccode\u003e${esc(customTz)}\u003c/code\u003e` : \u0027\u0027;\n\n  let seerrLine = \u0027  📥 Seerr: \u003ci\u003esin vincular\u003c/i\u003e\u0027;\n  if (u.seerrUserId) {\n    seerrLine = q?.ok\n      ? `  📥 Seerr: ${fmtQ(\u0027🎬\u0027, q.movie)} · ${fmtQ(\u0027📺\u0027, q.tv)}`\n      : \u0027  📥 Seerr: ⚠️ \u003ci\u003eno disponible\u003c/i\u003e\u0027;\n  }\n\n  return `• ${icon} \u003cb\u003e${esc(u.userName || \u0027Sin nombre\u0027)}\u003c/b\u003e${jfTag} · ${seerrTag}\\n  💬 ${quotaTxt}${recTxt}${tzTxt}\\n${seerrLine}\\n  🆔 \u003ccode\u003e${esc(u.chatId)}\u003c/code\u003e`;\n});\n\nconst msgText = `👥 \u003cb\u003eUsuarios registrados en JellyBot (${entries.length})\u003c/b\u003e\\n\\n${lines.join(\u0027\\n\\n\u0027)}\\n\\n💡 \u003cb\u003eComandos admin:\u003c/b\u003e\\n• \u003ccode\u003e/cuota \u0026lt;usuario\u0026gt; \u0026lt;peli|serie\u0026gt; \u0026lt;limite|0|default\u0026gt; [dias]\u003c/code\u003e\\n• \u003ccode\u003e/reset \u0026lt;usuario\u0026gt; [peli|serie]\u003c/code\u003e (Seerr 7d) · \u003ccode\u003e/resetia \u0026lt;usuario|todos\u0026gt; [n]\u003c/code\u003e (IA)\\n• \u003ccode\u003e/msg\u003c/code\u003e · \u003ccode\u003e/recicla\u003c/code\u003e · \u003ccode\u003e/asignar\u003c/code\u003e · \u003ccode\u003e/reply\u003c/code\u003e`;\n\nreturn [{ json: { msgText } }];",
                                          "language":  "javaScript",
                                          "mode":  "runOnceForAllItems"
                                      }
-                  },
-                  {
-                      "id":  "787957f0-10a0-4280-9cd9-c183b36be673",
-                      "name":  "Enviar lista de usuarios",
-                      "type":  "n8n-nodes-base.telegram",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       1456,
-                                       -320
-                                   ],
-                      "parameters":  {
-                                         "additionalFields":  {
-                                                                  "appendAttribution":  false,
-                                                                  "parse_mode":  "HTML"
-                                                              },
-                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.adminChatId }}",
-                                         "operation":  "sendMessage",
-                                         "resource":  "message",
-                                         "text":  "={{ $json.msgText }}"
-                                     },
-                      "executeOnce":  true,
-                      "credentials":  {
-                                          "telegramApi":  {
-                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
-                                                              "name":  "Telegram account"
-                                                          }
-                                      }
                   },
                   {
                       "id":  "f931bb01-0a25-4aee-8419-513427229a6b",
@@ -519,33 +520,6 @@
 
                                                      }
                                      }
-                  },
-                  {
-                      "id":  "ef56d56c-5fc5-452c-8148-4c8ca8515998",
-                      "name":  "Avisar uso o error asignar",
-                      "type":  "n8n-nodes-base.telegram",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       1680,
-                                       -16
-                                   ],
-                      "parameters":  {
-                                         "additionalFields":  {
-                                                                  "appendAttribution":  false,
-                                                                  "parse_mode":  "HTML"
-                                                              },
-                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.adminChatId }}",
-                                         "operation":  "sendMessage",
-                                         "resource":  "message",
-                                         "text":  "={{ String($(\u0027Preparar asignación solicitud\u0027).first().json?.adminMsg || \u0027⚠️ No se pudo procesar /asignar.\u0027) }}"
-                                     },
-                      "executeOnce":  true,
-                      "credentials":  {
-                                          "telegramApi":  {
-                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
-                                                              "name":  "Telegram account"
-                                                          }
-                                      }
                   },
                   {
                       "id":  "13be6749-b37b-41a0-9f74-e6edb92635a1",
@@ -714,6 +688,9 @@
                                          "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const it = $(\u0027Preparar asignación solicitud\u0027).first().json;\n  const icon = it.mediaType === \u0027tv\u0027 ? \u0027📺\u0027 : \u0027🎬\u0027;\n  const yr = it.year ? ` (${esc(it.year)})` : \u0027\u0027;\n  const sTxt = it.mediaType === \u0027tv\u0027 \u0026\u0026 it.season ? ` — \u003cb\u003eTemporada ${esc(it.season)}\u003c/b\u003e` : \u0027\u0027;\n  const jfPart = it.targetJf ? `\u003ccode\u003e${esc(it.targetJf)}\u003c/code\u003e · ` : \u0027\u0027;\n  const expLine = it.isTargetAdmin\n    ? \u0027📌 Protegida sin vencimiento (admin).\u0027\n    : `⏳ Expira el \u003cb\u003e${esc(it.expDateHuman)}\u003c/b\u003e (\u003cb\u003e${it.days} ${it.days === 1 ? \u0027día\u0027 : \u0027días\u0027}\u003c/b\u003e)\\n📩 Usuario notificado por Telegram.`;\n  return `✅ \u003cb\u003eSolicitud \u003ccode\u003e#${it.rowId}\u003c/code\u003e reasignada\u003c/b\u003e\\n\\n${icon} \u003cb\u003e${esc(it.title)}\u003c/b\u003e${yr}${sTxt}\\n👤 Asignada a: \u003cb\u003e${esc(it.targetName)}\u003c/b\u003e (${jfPart}\u003ccode\u003e${esc(it.targetChatId)}\u003c/code\u003e)\\n${expLine}`;\n})() }}"
                                      },
                       "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -731,7 +708,7 @@
                                        160
                                    ],
                       "parameters":  {
-                                         "jsCode":  "// Parsea /cuotaseerr \u003cusuario\u003e \u003cpeli|serie\u003e \u003climite|0|default\u003e [dias] y los atajos /movcuota y /tvcuota\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst norm = (s) =\u003e String(s ?? \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027);\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\nconst presetKind = String(ctx.seerrQuotaCmdKind || \u0027\u0027).trim();\n\nconst usageMsg = [\n  \u0027ℹ️ \u003cb\u003eModificar cuota de solicitudes en Seerr\u003c/b\u003e\u0027,\n  \u0027\u0027,\n  \u0027\u003cb\u003eComando unificado:\u003c/b\u003e\u0027,\n  \u0027• \u003ccode\u003e/cuotaseerr \u0026lt;usuario\u0026gt; peli \u0026lt;limite\u0026gt; [dias]\u003c/code\u003e\u0027,\n  \u0027• \u003ccode\u003e/cuotaseerr \u0026lt;usuario\u0026gt; serie \u0026lt;limite\u0026gt; [dias]\u003c/code\u003e\u0027,\n  \u0027\u0027,\n  \u0027\u003cb\u003eAtajos rápidos:\u003c/b\u003e\u0027,\n  \u0027• \u003ccode\u003e/movcuota Alex 2 10\u003c/code\u003e \u003ci\u003e(2 películas cada 10 días)\u003c/i\u003e\u0027,\n  \u0027• \u003ccode\u003e/tvcuota Alex 2 7\u003c/code\u003e \u003ci\u003e(2 temporadas cada 7 días)\u003c/i\u003e\u0027,\n  \u0027\u0027,\n  \u0027\u003cb\u003eValores especiales:\u003c/b\u003e\u0027,\n  \u0027• Límite \u003ccode\u003e0\u003c/code\u003e = \u003cb\u003eilimitadas\u003c/b\u003e \u003ci\u003e(ej. /movcuota Alex 0)\u003c/i\u003e\u0027,\n  \u0027• Límite \u003ccode\u003edefault\u003c/code\u003e = \u003cb\u003ecuota global de Seerr\u003c/b\u003e \u003ci\u003e(ej. /tvcuota Alex default)\u003c/i\u003e\u0027,\n  \u0027• Si omites días, se usa \u003ccode\u003e7\u003c/code\u003e por defecto.\u0027\n].join(\u0027\\n\u0027);\n\nif (!rawArgs) {\n  return [{ json: { ok: false, adminMsg: usageMsg } }];\n}\n\nconst tokens = rawArgs.split(/\\s+/).filter(Boolean);\nconst parseKind = (tok) =\u003e {\n  const k = norm(tok);\n  if ([\u0027peli\u0027, \u0027pelis\u0027, \u0027pelicula\u0027, \u0027peliculas\u0027, \u0027movie\u0027, \u0027movies\u0027, \u0027cine\u0027, \u0027m\u0027].includes(k)) return \u0027movie\u0027;\n  if ([\u0027serie\u0027, \u0027series\u0027, \u0027tv\u0027, \u0027temporada\u0027, \u0027temporadas\u0027, \u0027t\u0027].includes(k)) return \u0027tv\u0027;\n  return \u0027\u0027;\n};\n\nlet mediaType = presetKind;\nlet rest = [...tokens];\n\nif (!mediaType) {\n  const k0 = parseKind(rest[0]);\n  if (k0) {\n    mediaType = k0;\n    rest = rest.slice(1);\n  } else {\n    const kIdx = rest.findIndex((t) =\u003e Boolean(parseKind(t)));\n    if (kIdx \u003e 0) {\n      mediaType = parseKind(rest[kIdx]);\n      rest = [...rest.slice(0, kIdx), ...rest.slice(kIdx + 1)];\n    }\n  }\n}\n\nif (!mediaType) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: \u0027⚠️ Indica si es \u003cb\u003epeli\u003c/b\u003e o \u003cb\u003eserie\u003c/b\u003e (o usa \u003ccode\u003e/movcuota\u003c/code\u003e / \u003ccode\u003e/tvcuota\u003c/code\u003e).\\n\\nEj: \u003ccode\u003e/cuotaseerr Alex peli 2 10\u003c/code\u003e\u0027\n    }\n  }];\n}\n\nif (rest.length \u003c 2) {\n  return [{ json: { ok: false, adminMsg: `⚠️ Faltan parámetros.\\n\\n${usageMsg}` } }];\n}\n\nlet mode = \u0027custom\u0027;\nlet limit = null;\nlet days = 7;\nlet userTokens = [];\n\nconst last = norm(rest[rest.length - 1]);\nconst prev = rest.length \u003e= 2 ? norm(rest[rest.length - 2]) : \u0027\u0027;\n\nif ([\u0027default\u0027, \u0027global\u0027, \u0027reset\u0027, \u0027auto\u0027].includes(last)) {\n  mode = \u0027default\u0027;\n  limit = null;\n  days = null;\n  userTokens = rest.slice(0, -1);\n} else if (rest.length \u003e= 3 \u0026\u0026 /^\\d+$/.test(last) \u0026\u0026 /^\\d+$/.test(prev)) {\n  limit = Number(prev);\n  days = Number(last);\n  userTokens = rest.slice(0, -2);\n} else if (/^\\d+$/.test(last)) {\n  limit = Number(last);\n  days = 7;\n  userTokens = rest.slice(0, -1);\n} else {\n  return [{ json: { ok: false, adminMsg: `⚠️ Formato de límite/días inválido.\\n\\n${usageMsg}` } }];\n}\n\nif (userTokens.length === 0) {\n  return [{ json: { ok: false, adminMsg: `⚠️ Falta indicar el usuario.\\n\\n${usageMsg}` } }];\n}\n\nif (mode !== \u0027default\u0027) {\n  if (!Number.isInteger(limit) || limit \u003c 0 || limit \u003e 100) {\n    return [{ json: { ok: false, adminMsg: \u0027⚠️ El límite debe ser un entero entre \u003cb\u003e0\u003c/b\u003e (ilimitado) y \u003cb\u003e100\u003c/b\u003e, o \u003ccode\u003edefault\u003c/code\u003e.\u0027 } }];\n  }\n  if (!Number.isInteger(days) || days \u003c 1 || days \u003e 365) {\n    return [{ json: { ok: false, adminMsg: \u0027⚠️ Los días deben ser un entero entre \u003cb\u003e1\u003c/b\u003e y \u003cb\u003e365\u003c/b\u003e.\u0027 } }];\n  }\n  if (limit === 0) {\n    mode = \u0027unlimited\u0027;\n  }\n}\n\nconst userQuery = userTokens.join(\u0027 \u0027).trim();\nconst qNorm = norm(userQuery);\nconst fieldsOf = (u) =\u003e [u.chatId, u.userName, u.jellyfinUserName, u.seerrDisplayName].map(norm).filter(Boolean);\nlet matched = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f === qNorm));\nif (matched.length === 0) {\n  matched = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f.includes(qNorm)));\n}\n\nif (matched.length === 0) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: `⚠️ No encontré ningún usuario que coincida con \u003cb\u003e${esc(userQuery)}\u003c/b\u003e.\\n\\nUsa /usuarios para ver los nombres e IDs registrados.`\n    }\n  }];\n}\nif (matched.length \u003e 1) {\n  const opts = matched.map((u) =\u003e `• \u003cb\u003e${esc(u.userName || \u0027Sin nombre\u0027)}\u003c/b\u003e${u.jellyfinUserName ? ` (${esc(u.jellyfinUserName)})` : \u0027\u0027} · \u003ccode\u003e${esc(u.chatId)}\u003c/code\u003e`).join(\u0027\\n\u0027);\n  return [{\n    json: {\n      ok: false,\n      adminMsg: `⚠️ Varios usuarios coinciden con \u003cb\u003e${esc(userQuery)}\u003c/b\u003e. Especifica el nombre exacto o su ID:\\n\\n${opts}`\n    }\n  }];\n}\n\nconst u = matched[0];\nconst seerrUserId = String(u.seerrUserId || \u0027\u0027).trim();\nif (!seerrUserId) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: `⚠️ \u003cb\u003e${esc(u.userName || \u0027Este usuario\u0027)}\u003c/b\u003e todavía no tiene cuenta vinculada en Seerr (aún no hace \u003ccode\u003e/login\u003c/code\u003e).`\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ok: true,\n    targetChatId: String(u.chatId),\n    targetName: String(u.userName || \u0027Usuario\u0027),\n    targetJf: String(u.jellyfinUserName || u.seerrDisplayName || \u0027\u0027),\n    seerrUserId,\n    mediaType,\n    mode,\n    limit,\n    days\n  }\n}];",
+                                         "jsCode":  "// Parsea /cuota \u003cusuario\u003e \u003cpeli|serie\u003e \u003climite|0|default\u003e [dias] (alias: /cuotaseerr)\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst norm = (s) =\u003e String(s ?? \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027);\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\n\nconst linkedGuests = users\n  .filter((u) =\u003e String(u.chatId) !== String(ctx.adminChatId) \u0026\u0026 Boolean(u.seerrUserId))\n  .slice(0, 8);\nconst guestTpls = linkedGuests.map((u) =\u003e {\n  const n = String(u.userName || u.jellyfinUserName || u.chatId).trim();\n  const jf = u.jellyfinUserName \u0026\u0026 norm(u.jellyfinUserName) !== norm(n) ? ` (${esc(u.jellyfinUserName)})` : \u0027\u0027;\n  return `• \u003ccode\u003e/cuota ${esc(n)} peli 2 7\u003c/code\u003e · \u003ccode\u003e/cuota ${esc(n)} serie 2 10\u003c/code\u003e${jf}`;\n});\n\nconst usageMsg = [\n  \u0027ℹ️ \u003cb\u003eUso de /cuota (Seerr)\u003c/b\u003e \u003ci\u003e(toca para copiar 📋)\u003c/i\u003e\u0027,\n  \u0027\u0027,\n  ...(guestTpls.length \u003e 0 ? [\u0027\u003cb\u003ePlantillas listas con tus usuarios:\u003c/b\u003e\u0027, ...guestTpls, \u0027\u0027] : []),\n  \u0027\u003cb\u003eFormato:\u003c/b\u003e\u0027,\n  \u0027• \u003ccode\u003e/cuota \u0026lt;usuario\u0026gt; peli|serie \u0026lt;limite|0|default\u0026gt; [dias]\u003c/code\u003e\u0027,\n  \u0027• Ej: \u003ccode\u003e/cuota Alex peli 2 10\u003c/code\u003e \u003ci\u003e(2 películas cada 10 días)\u003c/i\u003e\u0027,\n  \u0027• Ej: \u003ccode\u003e/cuota Alex serie 2 7\u003c/code\u003e \u003ci\u003e(2 temporadas cada 7 días)\u003c/i\u003e\u0027,\n  \u0027\u0027,\n  \u0027\u003cb\u003eValores especiales:\u003c/b\u003e \u003ccode\u003e0\u003c/code\u003e = ilimitado · \u003ccode\u003edefault\u003c/code\u003e = cuota global Seerr.\u0027\n].join(\u0027\\n\u0027);\n\nif (!rawArgs) {\n  return [{ json: { ok: false, adminMsg: usageMsg } }];\n}\n\nconst tokens = rawArgs.split(/\\s+/).filter(Boolean);\nconst parseKind = (tok) =\u003e {\n  const k = norm(tok);\n  if ([\u0027peli\u0027, \u0027pelis\u0027, \u0027pelicula\u0027, \u0027peliculas\u0027, \u0027movie\u0027, \u0027movies\u0027, \u0027cine\u0027, \u0027m\u0027].includes(k)) return \u0027movie\u0027;\n  if ([\u0027serie\u0027, \u0027series\u0027, \u0027tv\u0027, \u0027temporada\u0027, \u0027temporadas\u0027, \u0027t\u0027].includes(k)) return \u0027tv\u0027;\n  return \u0027\u0027;\n};\n\nlet mediaType = \u0027\u0027;\nlet rest = [...tokens];\n\nconst k0 = parseKind(rest[0]);\nif (k0) {\n  mediaType = k0;\n  rest = rest.slice(1);\n} else {\n  const kIdx = rest.findIndex((t) =\u003e Boolean(parseKind(t)));\n  if (kIdx \u003e 0) {\n    mediaType = parseKind(rest[kIdx]);\n    rest = [...rest.slice(0, kIdx), ...rest.slice(kIdx + 1)];\n  }\n}\n\nif (!mediaType) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: \u0027⚠️ Indica si es \u003cb\u003epeli\u003c/b\u003e o \u003cb\u003eserie\u003c/b\u003e.\\n\\nEj: \u003ccode\u003e/cuota Alex peli 2 10\u003c/code\u003e · \u003ccode\u003e/cuota Alex serie 2 7\u003c/code\u003e\u0027\n    }\n  }];\n}\n\nif (rest.length \u003c 2) {\n  return [{ json: { ok: false, adminMsg: `⚠️ Faltan parámetros.\\n\\n${usageMsg}` } }];\n}\n\nlet mode = \u0027custom\u0027;\nlet limit = null;\nlet days = 7;\nlet userTokens = [];\n\nconst last = norm(rest[rest.length - 1]);\nconst prev = rest.length \u003e= 2 ? norm(rest[rest.length - 2]) : \u0027\u0027;\n\nif ([\u0027default\u0027, \u0027global\u0027, \u0027reset\u0027, \u0027auto\u0027].includes(last)) {\n  mode = \u0027default\u0027;\n  limit = null;\n  days = null;\n  userTokens = rest.slice(0, -1);\n} else if (rest.length \u003e= 3 \u0026\u0026 /^\\d+$/.test(last) \u0026\u0026 /^\\d+$/.test(prev)) {\n  limit = Number(prev);\n  days = Number(last);\n  userTokens = rest.slice(0, -2);\n} else if (/^\\d+$/.test(last)) {\n  limit = Number(last);\n  days = 7;\n  userTokens = rest.slice(0, -1);\n} else {\n  return [{ json: { ok: false, adminMsg: `⚠️ Formato de límite/días inválido.\\n\\n${usageMsg}` } }];\n}\n\nif (userTokens.length === 0) {\n  return [{ json: { ok: false, adminMsg: `⚠️ Falta indicar el usuario.\\n\\n${usageMsg}` } }];\n}\n\nif (mode !== \u0027default\u0027) {\n  if (!Number.isInteger(limit) || limit \u003c 0 || limit \u003e 100) {\n    return [{ json: { ok: false, adminMsg: \u0027⚠️ El límite debe ser un entero entre \u003cb\u003e0\u003c/b\u003e (ilimitado) y \u003cb\u003e100\u003c/b\u003e, o \u003ccode\u003edefault\u003c/code\u003e.\u0027 } }];\n  }\n  if (!Number.isInteger(days) || days \u003c 1 || days \u003e 365) {\n    return [{ json: { ok: false, adminMsg: \u0027⚠️ Los días deben ser un entero entre \u003cb\u003e1\u003c/b\u003e y \u003cb\u003e365\u003c/b\u003e.\u0027 } }];\n  }\n  if (limit === 0) {\n    mode = \u0027unlimited\u0027;\n  }\n}\n\nconst userQuery = userTokens.join(\u0027 \u0027).trim();\nconst qNorm = norm(userQuery);\nconst fieldsOf = (u) =\u003e [u.chatId, u.userName, u.jellyfinUserName, u.seerrDisplayName].map(norm).filter(Boolean);\nlet matched = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f === qNorm));\nif (matched.length === 0) {\n  matched = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f.includes(qNorm)));\n}\n\nif (matched.length === 0) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: `⚠️ No encontré ningún usuario que coincida con \u003cb\u003e${esc(userQuery)}\u003c/b\u003e.\\n\\nUsa /usuarios para ver los nombres e IDs registrados.`\n    }\n  }];\n}\nif (matched.length \u003e 1) {\n  const opts = matched.map((u) =\u003e `• \u003cb\u003e${esc(u.userName || \u0027Sin nombre\u0027)}\u003c/b\u003e${u.jellyfinUserName ? ` (${esc(u.jellyfinUserName)})` : \u0027\u0027} · \u003ccode\u003e${esc(u.chatId)}\u003c/code\u003e`).join(\u0027\\n\u0027);\n  return [{\n    json: {\n      ok: false,\n      adminMsg: `⚠️ Varios usuarios coinciden con \u003cb\u003e${esc(userQuery)}\u003c/b\u003e. Especifica el nombre exacto o su ID:\\n\\n${opts}`\n    }\n  }];\n}\n\nconst u = matched[0];\nconst seerrUserId = String(u.seerrUserId || \u0027\u0027).trim();\nif (!seerrUserId) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: `⚠️ \u003cb\u003e${esc(u.userName || \u0027Este usuario\u0027)}\u003c/b\u003e todavía no tiene cuenta vinculada en Seerr (aún no hace \u003ccode\u003e/login\u003c/code\u003e).`\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ok: true,\n    targetChatId: String(u.chatId),\n    targetName: String(u.userName || \u0027Usuario\u0027),\n    targetJf: String(u.jellyfinUserName || u.seerrDisplayName || \u0027\u0027),\n    seerrUserId,\n    mediaType,\n    mode,\n    limit,\n    days\n  }\n}];",
                                          "language":  "javaScript",
                                          "mode":  "runOnceForAllItems"
                                      }
@@ -771,33 +748,6 @@
 
                                                      }
                                      }
-                  },
-                  {
-                      "id":  "f132e25c-b792-490c-ae59-48579003b547",
-                      "name":  "Avisar uso o error cuota Seerr",
-                      "type":  "n8n-nodes-base.telegram",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       1456,
-                                       256
-                                   ],
-                      "parameters":  {
-                                         "additionalFields":  {
-                                                                  "appendAttribution":  false,
-                                                                  "parse_mode":  "HTML"
-                                                              },
-                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.adminChatId }}",
-                                         "operation":  "sendMessage",
-                                         "resource":  "message",
-                                         "text":  "={{ String($(\u0027Preparar cambio cuota Seerr\u0027).first().json?.adminMsg || \u0027⚠️ No se pudo procesar el cambio de cuota.\u0027) }}"
-                                     },
-                      "executeOnce":  true,
-                      "credentials":  {
-                                          "telegramApi":  {
-                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
-                                                              "name":  "Telegram account"
-                                                          }
-                                      }
                   },
                   {
                       "id":  "2d40a4bd-5653-4f3f-adfc-b18b439f1e71",
@@ -925,6 +875,9 @@
                                          "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const req = $(\u0027Preparar cambio cuota Seerr\u0027).first().json;\n  const upd = $(\u0027Actualizar cuota en Seerr\u0027).first().json || {};\n  const qResp = $(\u0027Verificar cuota actualizada Seerr\u0027).first().json || {};\n  const code = Number(upd.statusCode) || 0;\n\n  if (upd.error || code \u003c 200 || code \u003e= 300) {\n    const detail = esc(upd.body?.message || upd.error?.message || `HTTP ${code || \u0027error\u0027}`);\n    return `⚠️ No se pudo actualizar la cuota en Seerr para \u003cb\u003e${esc(req.targetName)}\u003c/b\u003e (Seerr \u003ccode\u003e#${esc(req.seerrUserId)}\u003c/code\u003e).\\nDetalle: \u003ccode\u003e${detail}\u003c/code\u003e`;\n  }\n\n  const fmtLine = (icon, label, q) =\u003e {\n    if (!q || q.limit === null || q.limit === undefined || Number(q.limit) \u003c= 0) {\n      return `• ${icon} ${label}: \u003cb\u003eilimitadas\u003c/b\u003e ♾️`;\n    }\n    const rem = Math.max(0, Number(q.remaining ?? 0));\n    return `• ${icon} ${label}: \u003cb\u003e${rem} de ${Number(q.limit)}\u003c/b\u003e disponibles cada \u003cb\u003e${Number(q.days || 7)} días\u003c/b\u003e`;\n  };\n\n  const kindTxt = req.mediaType === \u0027tv\u0027 ? \u0027📺 Temporadas (TV)\u0027 : \u0027🎬 Películas\u0027;\n  const changeTxt = req.mode === \u0027default\u0027\n    ? \u0027restaurada al \u003cb\u003edefault global de Seerr\u003c/b\u003e\u0027\n    : (req.mode === \u0027unlimited\u0027 ? \u0027cambiada a \u003cb\u003eilimitadas ♾️\u003c/b\u003e\u0027 : `cambiada a \u003cb\u003e${req.limit} cada ${req.days} días\u003c/b\u003e`);\n  const jfPart = req.targetJf ? ` (\u003ccode\u003e${esc(req.targetJf)}\u003c/code\u003e · Seerr \u003ccode\u003e#${esc(req.seerrUserId)}\u003c/code\u003e)` : ` (Seerr \u003ccode\u003e#${esc(req.seerrUserId)}\u003c/code\u003e)`;\n\n  const qBody = qResp.body || {};\n  const liveBlock = (qBody.movie || qBody.tv)\n    ? `\\n\\n\u003cb\u003eCuota actual verificada en Seerr:\u003c/b\u003e\\n${fmtLine(\u0027🎬\u0027, \u0027Películas\u0027, qBody.movie)}\\n${fmtLine(\u0027📺\u0027, \u0027Temporadas\u0027, qBody.tv)}`\n    : \u0027\u0027;\n\n  return `✅ \u003cb\u003eCuota Seerr actualizada\u003c/b\u003e\\n\\n👤 Usuario: \u003cb\u003e${esc(req.targetName)}\u003c/b\u003e${jfPart}\\n⚙️ ${kindTxt}: ${changeTxt}${liveBlock}`;\n})() }}"
                                      },
                       "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -965,7 +918,7 @@
                                        416
                                    ],
                       "parameters":  {
-                                         "jsCode":  "// Parsea /responder \u003cid\u003e \u003cmensaje\u003e y busca el reporte en jellybot_reports\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst reps = $(\u0027Cargar reportes para responder\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\n\nif (!rawArgs) {\n  const recent = [...reps]\n    .sort((a, b) =\u003e Number(b.id) - Number(a.id))\n    .slice(0, 8)\n    .map((r) =\u003e {\n      const stIcon = String(r.status || \u0027\u0027).toLowerCase() === \u0027resolved\u0027 ? \u0027✅\u0027 : \u0027🟡\u0027;\n      const snippet = String(r.message || \u0027\u0027).slice(0, 60) + (String(r.message || \u0027\u0027).length \u003e 60 ? \u0027…\u0027 : \u0027\u0027);\n      return `• ${stIcon} \u003ccode\u003e#${r.id}\u003c/code\u003e \u003cb\u003e${esc(r.userName || \u0027Usuario\u0027)}\u003c/b\u003e: \u003ci\u003e${esc(snippet)}\u003c/i\u003e`;\n    });\n  return [{\n    json: {\n      ok: false,\n      adminMsg: [\n        \u0027ℹ️ \u003cb\u003eUso de /responder\u003c/b\u003e\u0027,\n        \u0027\u0027,\n        \u0027• \u003ccode\u003e/responder \u0026lt;id\u0026gt; \u0026lt;mensaje\u0026gt;\u003c/code\u003e\u0027,\n        \u0027• Ej: \u003ccode\u003e/responder 1 Ya subí los subtítulos en español, recarga Jellyfin\u003c/code\u003e\u0027,\n        \u0027\u0027,\n        \u0027\u003cb\u003eÚltimos reportes:\u003c/b\u003e\u0027,\n        ...(recent.length \u003e 0 ? recent : [\u0027\u003ci\u003eSin reportes registrados.\u003c/i\u003e\u0027])\n      ].join(\u0027\\n\u0027)\n    }\n  }];\n}\n\nconst m = rawArgs.match(/^#?(\\d+)\\s+([\\s\\S]+)$/);\nif (!m) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: \u0027⚠️ Formato inválido. Usa \u003ccode\u003e/responder \u0026lt;id\u0026gt; \u0026lt;mensaje\u0026gt;\u003c/code\u003e (ej. \u003ccode\u003e/responder 1 Listo, ya quedó corregido\u003c/code\u003e).\u0027\n    }\n  }];\n}\n\nconst reportId = Number(m[1]);\nconst replyMsg = m[2].trim().slice(0, 1500);\nconst row = reps.find((r) =\u003e Number(r.id) === reportId);\n\nif (!row) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: `⚠️ No encontré el reporte \u003ccode\u003e#${reportId}\u003c/code\u003e.\\n\\nEscribe \u003ccode\u003e/responder\u003c/code\u003e sin argumentos para ver los IDs recientes.`\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ok: true,\n    reportId,\n    targetChatId: String(row.chatId || \u0027\u0027).trim(),\n    targetName: String(row.userName || \u0027Usuario\u0027).trim(),\n    originalMsg: String(row.message || \u0027\u0027).trim(),\n    replyMsg\n  }\n}];",
+                                         "jsCode":  "// Parsea /reply \u003cid\u003e \u003cmensaje\u003e (alias: /responder) y busca el reporte en jellybot_reports\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst reps = $(\u0027Cargar reportes para responder\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\n\nif (!rawArgs) {\n  const recent = [...reps]\n    .sort((a, b) =\u003e Number(b.id) - Number(a.id))\n    .slice(0, 8)\n    .map((r) =\u003e {\n      const stIcon = String(r.status || \u0027\u0027).toLowerCase() === \u0027resolved\u0027 ? \u0027✅\u0027 : \u0027🟡\u0027;\n      const snippet = String(r.message || \u0027\u0027).slice(0, 60) + (String(r.message || \u0027\u0027).length \u003e 60 ? \u0027…\u0027 : \u0027\u0027);\n      return `• ${stIcon} \u003ccode\u003e/reply ${r.id} \u003c/code\u003e \u003cb\u003e${esc(r.userName || \u0027Usuario\u0027)}\u003c/b\u003e: \u003ci\u003e${esc(snippet)}\u003c/i\u003e`;\n    });\n  return [{\n    json: {\n      ok: false,\n      adminMsg: [\n        \u0027ℹ️ \u003cb\u003eUso de /reply\u003c/b\u003e \u003ci\u003e(toca para copiar 📋)\u003c/i\u003e\u0027,\n        \u0027\u0027,\n        \u0027• \u003ccode\u003e/reply \u0026lt;id\u0026gt; \u0026lt;mensaje\u0026gt;\u003c/code\u003e\u0027,\n        \u0027• Ej: \u003ccode\u003e/reply 1 Ya subí los subtítulos en español, recarga Jellyfin\u003c/code\u003e\u0027,\n        \u0027\u0027,\n        \u0027\u003cb\u003eÚltimos reportes:\u003c/b\u003e\u0027,\n        ...(recent.length \u003e 0 ? recent : [\u0027\u003ci\u003eSin reportes registrados.\u003c/i\u003e\u0027])\n      ].join(\u0027\\n\u0027)\n    }\n  }];\n}\n\nconst m = rawArgs.match(/^#?(\\d+)\\s+([\\s\\S]+)$/);\nif (!m) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: \u0027⚠️ Formato inválido. Usa \u003ccode\u003e/reply \u0026lt;id\u0026gt; \u0026lt;mensaje\u0026gt;\u003c/code\u003e (ej. \u003ccode\u003e/reply 1 Listo, ya quedó corregido\u003c/code\u003e).\u0027\n    }\n  }];\n}\n\nconst reportId = Number(m[1]);\nconst replyMsg = m[2].trim().slice(0, 1500);\nconst row = reps.find((r) =\u003e Number(r.id) === reportId);\n\nif (!row) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: `⚠️ No encontré el reporte \u003ccode\u003e#${reportId}\u003c/code\u003e.\\n\\nEscribe \u003ccode\u003e/reply\u003c/code\u003e sin argumentos para ver los IDs recientes.`\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ok: true,\n    reportId,\n    targetChatId: String(row.chatId || \u0027\u0027).trim(),\n    targetName: String(row.userName || \u0027Usuario\u0027).trim(),\n    originalMsg: String(row.message || \u0027\u0027).trim(),\n    replyMsg\n  }\n}];",
                                          "language":  "javaScript",
                                          "mode":  "runOnceForAllItems"
                                      }
@@ -1005,33 +958,6 @@
 
                                                      }
                                      }
-                  },
-                  {
-                      "id":  "3b5eac77-bbfe-4805-8fc9-1f8cd276e594",
-                      "name":  "Avisar uso o error responder",
-                      "type":  "n8n-nodes-base.telegram",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       1680,
-                                       512
-                                   ],
-                      "parameters":  {
-                                         "additionalFields":  {
-                                                                  "appendAttribution":  false,
-                                                                  "parse_mode":  "HTML"
-                                                              },
-                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.adminChatId }}",
-                                         "operation":  "sendMessage",
-                                         "resource":  "message",
-                                         "text":  "={{ String($(\u0027Preparar respuesta reporte\u0027).first().json?.adminMsg || \u0027⚠️ No se pudo procesar /responder.\u0027) }}"
-                                     },
-                      "executeOnce":  true,
-                      "credentials":  {
-                                          "telegramApi":  {
-                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
-                                                              "name":  "Telegram account"
-                                                          }
-                                      }
                   },
                   {
                       "id":  "96881603-5fdd-40c7-8274-8449fab70f2b",
@@ -1113,6 +1039,9 @@
                                          "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const it = $(\u0027Preparar respuesta reporte\u0027).first().json;\n  const orig = it.originalMsg ? `\\n\u003ci\u003eTu reporte: \"${esc(it.originalMsg.slice(0, 140))}\"\u003c/i\u003e` : \u0027\u0027;\n  return `💬 \u003cb\u003eRespuesta del administrador (Reporte \u003ccode\u003e#${it.reportId}\u003c/code\u003e)\u003c/b\u003e${orig}\\n\\n${esc(it.replyMsg)}\\n\\n✅ \u003ci\u003eTu reporte quedó marcado como resuelto.\u003c/i\u003e`;\n})() }}"
                                      },
                       "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -1140,6 +1069,9 @@
                                          "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const it = $(\u0027Preparar respuesta reporte\u0027).first().json;\n  return `✅ \u003cb\u003eRespuesta enviada al reporte \u003ccode\u003e#${it.reportId}\u003c/code\u003e\u003c/b\u003e\\n\\n👤 Usuario: \u003cb\u003e${esc(it.targetName)}\u003c/b\u003e (\u003ccode\u003e${esc(it.targetChatId)}\u003c/code\u003e)\\n💬 Enviado: \u003ci\u003e\"${esc(it.replyMsg)}\"\u003c/i\u003e`;\n})() }}"
                                      },
                       "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -1157,7 +1089,7 @@
                                        688
                                    ],
                       "parameters":  {
-                                         "jsCode":  "// Parsea /resetseerr \u003cusuario\u003e [peli|serie] y resuelve el usuario vinculado en Seerr\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst norm = (s) =\u003e String(s || \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027);\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst args = String(ctx.commandArgs || \u0027\u0027).trim();\n\nif (!args) {\n  const listTxt = users\n    .filter((u) =\u003e u.seerrUserId)\n    .map((u) =\u003e `• \u003cb\u003e${esc(u.userName)}\u003c/b\u003e (${esc(u.jellyfinUserName || u.seerrDisplayName || \u0027Seerr #\u0027 + u.seerrUserId)})`)\n    .join(\u0027\\n\u0027);\n  return [{\n    json: {\n      valid: false,\n      errorMsg: `♻️ \u003cb\u003eUso de /resetseerr\u003c/b\u003e\\n\\nLimpia las solicitudes de los últimos 7 días (o la ventana activa) de un usuario en Seerr sin borrar archivos en Radarr/Sonarr/Jellyfin:\\n\\n• \u003ccode\u003e/resetseerr \u0026lt;usuario\u0026gt;\u003c/code\u003e — limpia pelis y series\\n• \u003ccode\u003e/resetseerr \u0026lt;usuario\u0026gt; peli\u003c/code\u003e — solo películas\\n• \u003ccode\u003e/resetseerr \u0026lt;usuario\u0026gt; serie\u003c/code\u003e — solo series\\n\\n👥 \u003cb\u003eUsuarios vinculados:\u003c/b\u003e\\n${listTxt || \u0027\u003ci\u003eNinguno\u003c/i\u003e\u0027}`,\n    },\n  }];\n}\n\nconst tokens = args.split(/\\s+/);\nlet kind = \u0027all\u0027;\nlet userTokens = [...tokens];\n\nif (tokens.length \u003e= 2) {\n  const last = norm(tokens[tokens.length - 1]);\n  if ([\u0027peli\u0027, \u0027pelis\u0027, \u0027pelicula\u0027, \u0027peliculas\u0027, \u0027movie\u0027, \u0027movies\u0027].includes(last)) {\n    kind = \u0027movie\u0027;\n    userTokens = tokens.slice(0, -1);\n  } else if ([\u0027serie\u0027, \u0027series\u0027, \u0027tv\u0027, \u0027temporada\u0027, \u0027temporadas\u0027].includes(last)) {\n    kind = \u0027tv\u0027;\n    userTokens = tokens.slice(0, -1);\n  }\n}\n\nconst queryRaw = userTokens.join(\u0027 \u0027).trim();\nconst q = norm(queryRaw);\n\nconst exact = users.find((u) =\u003e\n  norm(u.userName) === q ||\n  norm(u.jellyfinUserName) === q ||\n  norm(u.seerrDisplayName) === q ||\n  String(u.chatId) === queryRaw\n);\nconst partial = !exact\n  ? users.find((u) =\u003e\n      (u.userName \u0026\u0026 norm(u.userName).includes(q)) ||\n      (u.jellyfinUserName \u0026\u0026 norm(u.jellyfinUserName).includes(q)) ||\n      (u.seerrDisplayName \u0026\u0026 norm(u.seerrDisplayName).includes(q))\n    )\n  : null;\nconst hit = exact || partial || null;\n\nif (!hit) {\n  const listTxt = users.map((u) =\u003e `• \u003cb\u003e${esc(u.userName)}\u003c/b\u003e${u.jellyfinUserName ? \u0027 (\u0027 + esc(u.jellyfinUserName) + \u0027)\u0027 : \u0027\u0027}`).join(\u0027\\n\u0027);\n  return [{\n    json: {\n      valid: false,\n      errorMsg: `❌ No encontré al usuario \u003cb\u003e${esc(queryRaw)}\u003c/b\u003e.\\n\\n👥 \u003cb\u003eUsuarios disponibles:\u003c/b\u003e\\n${listTxt}`,\n    },\n  }];\n}\n\nconst seerrUserId = String(hit.seerrUserId || \u0027\u0027).trim();\nif (!seerrUserId) {\n  return [{\n    json: {\n      valid: false,\n      errorMsg: `⚠️ \u003cb\u003e${esc(hit.userName)}\u003c/b\u003e aún no tiene cuenta vinculada en Seerr, no hay solicitudes que limpiar.`,\n    },\n  }];\n}\n\nconst kindLabel = kind === \u0027movie\u0027 ? \u0027películas\u0027 : (kind === \u0027tv\u0027 ? \u0027series\u0027 : \u0027películas y series\u0027);\n\nreturn [{\n  json: {\n    valid: true,\n    seerrUserId,\n    kind,\n    kindLabel,\n    targetUserName: String(hit.userName || hit.chatId),\n    targetJellyfinName: String(hit.jellyfinUserName || hit.seerrDisplayName || \u0027\u0027),\n    targetChatId: String(hit.chatId),\n  },\n}];",
+                                         "jsCode":  "// Parsea /reset \u003cusuario\u003e [peli|serie] (alias: /resetseerr) y resuelve el usuario vinculado en Seerr\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst norm = (s) =\u003e String(s || \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027);\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst args = String(ctx.commandArgs || \u0027\u0027).trim();\n\nif (!args) {\n  const listTxt = users\n    .filter((u) =\u003e u.seerrUserId)\n    .map((u) =\u003e `• \u003ccode\u003e/reset ${esc(u.userName)}\u003c/code\u003e (${esc(u.jellyfinUserName || u.seerrDisplayName || \u0027Seerr #\u0027 + u.seerrUserId)})`)\n    .join(\u0027\\n\u0027);\n  return [{\n    json: {\n      valid: false,\n      errorMsg: `♻️ \u003cb\u003eUso de /reset (Seerr 7d)\u003c/b\u003e \u003ci\u003e(toca para copiar 📋)\u003c/i\u003e\\n\\nLimpia las solicitudes de los últimos 7 días de un usuario en Seerr sin borrar archivos en Radarr/Sonarr/Jellyfin:\\n\\n• \u003ccode\u003e/reset \u0026lt;usuario\u0026gt;\u003c/code\u003e — limpia pelis y series\\n• \u003ccode\u003e/reset \u0026lt;usuario\u0026gt; peli\u003c/code\u003e — solo películas\\n• \u003ccode\u003e/reset \u0026lt;usuario\u0026gt; serie\u003c/code\u003e — solo series\\n\\n👥 \u003cb\u003eUsuarios vinculados:\u003c/b\u003e\\n${listTxt || \u0027\u003ci\u003eNinguno\u003c/i\u003e\u0027}`,\n    },\n  }];\n}\n\nconst tokens = args.split(/\\s+/);\nlet kind = \u0027all\u0027;\nlet userTokens = [...tokens];\n\nif (tokens.length \u003e= 2) {\n  const last = norm(tokens[tokens.length - 1]);\n  if ([\u0027peli\u0027, \u0027pelis\u0027, \u0027pelicula\u0027, \u0027peliculas\u0027, \u0027movie\u0027, \u0027movies\u0027].includes(last)) {\n    kind = \u0027movie\u0027;\n    userTokens = tokens.slice(0, -1);\n  } else if ([\u0027serie\u0027, \u0027series\u0027, \u0027tv\u0027, \u0027temporada\u0027, \u0027temporadas\u0027].includes(last)) {\n    kind = \u0027tv\u0027;\n    userTokens = tokens.slice(0, -1);\n  }\n}\n\nconst queryRaw = userTokens.join(\u0027 \u0027).trim();\nconst q = norm(queryRaw);\n\nconst exact = users.find((u) =\u003e\n  norm(u.userName) === q ||\n  norm(u.jellyfinUserName) === q ||\n  norm(u.seerrDisplayName) === q ||\n  String(u.chatId) === queryRaw\n);\nconst partial = !exact\n  ? users.find((u) =\u003e\n      (u.userName \u0026\u0026 norm(u.userName).includes(q)) ||\n      (u.jellyfinUserName \u0026\u0026 norm(u.jellyfinUserName).includes(q)) ||\n      (u.seerrDisplayName \u0026\u0026 norm(u.seerrDisplayName).includes(q))\n    )\n  : null;\nconst hit = exact || partial || null;\n\nif (!hit) {\n  const listTxt = users.map((u) =\u003e `• \u003cb\u003e${esc(u.userName)}\u003c/b\u003e${u.jellyfinUserName ? \u0027 (\u0027 + esc(u.jellyfinUserName) + \u0027)\u0027 : \u0027\u0027}`).join(\u0027\\n\u0027);\n  return [{\n    json: {\n      valid: false,\n      errorMsg: `❌ No encontré al usuario \u003cb\u003e${esc(queryRaw)}\u003c/b\u003e.\\n\\n👥 \u003cb\u003eUsuarios disponibles:\u003c/b\u003e\\n${listTxt}`,\n    },\n  }];\n}\n\nconst seerrUserId = String(hit.seerrUserId || \u0027\u0027).trim();\nif (!seerrUserId) {\n  return [{\n    json: {\n      valid: false,\n      errorMsg: `⚠️ \u003cb\u003e${esc(hit.userName)}\u003c/b\u003e aún no tiene cuenta vinculada en Seerr, no hay solicitudes que limpiar.`,\n    },\n  }];\n}\n\nconst kindLabel = kind === \u0027movie\u0027 ? \u0027películas\u0027 : (kind === \u0027tv\u0027 ? \u0027series\u0027 : \u0027películas y series\u0027);\n\nreturn [{\n  json: {\n    valid: true,\n    seerrUserId,\n    kind,\n    kindLabel,\n    targetUserName: String(hit.userName || hit.chatId),\n    targetJellyfinName: String(hit.jellyfinUserName || hit.seerrDisplayName || \u0027\u0027),\n    targetChatId: String(hit.chatId),\n  },\n}];",
                                          "language":  "javaScript",
                                          "mode":  "runOnceForAllItems"
                                      }
@@ -1273,35 +1205,11 @@
                                          "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.chatId }}",
                                          "operation":  "sendMessage",
                                          "resource":  "message",
-                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const p = $(\u0027Preparar reset Seerr\u0027).first().json;\n  const r = $(\u0027Ejecutar reset Seerr\u0027).first().json || {};\n  const label = p.targetJellyfinName ? `${esc(p.targetUserName)} (${esc(p.targetJellyfinName)})` : esc(p.targetUserName);\n  if (!r.ok) {\n    return `⚠️ No pude resetear las solicitudes de \u003cb\u003e${label}\u003c/b\u003e en Seerr:\\n\u003ci\u003e${esc(r.reason || \u0027error desconocido\u0027)}\u003c/i\u003e`;\n  }\n  const delCount = Number(r.deletedCount || 0);\n  const idsTxt = Array.isArray(r.deletedIds) \u0026\u0026 r.deletedIds.length \u003e 0\n    ? ` (Seerr #${r.deletedIds.join(\u0027, #\u0027)})`\n    : \u0027\u0027;\n  const actionLine = delCount \u003e 0\n    ? `✅ Se limpiaron \u003cb\u003e${delCount}\u003c/b\u003e solicitud${delCount === 1 ? \u0027\u0027 : \u0027es\u0027} de \u003cb\u003e${esc(p.kindLabel)}\u003c/b\u003e de \u003cb\u003e${label}\u003c/b\u003e en Seerr${idsTxt}.`\n    : `ℹ️ \u003cb\u003e${label}\u003c/b\u003e no tenía solicitudes recientes de \u003cb\u003e${esc(p.kindLabel)}\u003c/b\u003e en Seerr para limpiar.`;\n  return `${actionLine}\\n\\n📊 \u003cb\u003eCuota actual en Seerr:\u003c/b\u003e\\n${r.quotaLine || \u0027N/D\u0027}\\n\\n\u003ci\u003e🛡️ Los archivos en Radarr, Sonarr y Jellyfin (y tus registros en /requests) no fueron afectados.\\nTip: usa \u003ccode\u003e/movcuota ${esc(p.targetUserName)} default\u003c/code\u003e si también quieres volver su límite al default global.\u003c/i\u003e`;\n})() }}"
+                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const p = $(\u0027Preparar reset Seerr\u0027).first().json;\n  const r = $(\u0027Ejecutar reset Seerr\u0027).first().json || {};\n  const label = p.targetJellyfinName ? `${esc(p.targetUserName)} (${esc(p.targetJellyfinName)})` : esc(p.targetUserName);\n  if (!r.ok) {\n    return `⚠️ No pude resetear las solicitudes de \u003cb\u003e${label}\u003c/b\u003e en Seerr:\\n\u003ci\u003e${esc(r.reason || \u0027error desconocido\u0027)}\u003c/i\u003e`;\n  }\n  const delCount = Number(r.deletedCount || 0);\n  const idsTxt = Array.isArray(r.deletedIds) \u0026\u0026 r.deletedIds.length \u003e 0\n    ? ` (Seerr #${r.deletedIds.join(\u0027, #\u0027)})`\n    : \u0027\u0027;\n  const actionLine = delCount \u003e 0\n    ? `✅ Se limpiaron \u003cb\u003e${delCount}\u003c/b\u003e solicitud${delCount === 1 ? \u0027\u0027 : \u0027es\u0027} de \u003cb\u003e${esc(p.kindLabel)}\u003c/b\u003e de \u003cb\u003e${label}\u003c/b\u003e en Seerr${idsTxt}.`\n    : `ℹ️ \u003cb\u003e${label}\u003c/b\u003e no tenía solicitudes recientes de \u003cb\u003e${esc(p.kindLabel)}\u003c/b\u003e en Seerr para limpiar.`;\n  return `${actionLine}\\n\\n📊 \u003cb\u003eCuota actual en Seerr:\u003c/b\u003e\\n${r.quotaLine || \u0027N/D\u0027}\\n\\n\u003ci\u003e🛡️ Los archivos en Radarr, Sonarr y Jellyfin (y tus registros en /pedidos) no fueron afectados.\\nTip: usa \u003ccode\u003e/cuota ${esc(p.targetUserName)} peli default\u003c/code\u003e si también quieres volver su límite al default global.\u003c/i\u003e`;\n})() }}"
                                      },
-                      "credentials":  {
-                                          "telegramApi":  {
-                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
-                                                              "name":  "Telegram account"
-                                                          }
-                                      }
-                  },
-                  {
-                      "id":  "a9f0698d-f413-45db-b864-d3e6203b33d9",
-                      "name":  "Avisar uso o error resetseerr",
-                      "type":  "n8n-nodes-base.telegram",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       1456,
-                                       768
-                                   ],
-                      "parameters":  {
-                                         "additionalFields":  {
-                                                                  "appendAttribution":  false,
-                                                                  "disable_web_page_preview":  true,
-                                                                  "parse_mode":  "HTML"
-                                                              },
-                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.chatId }}",
-                                         "operation":  "sendMessage",
-                                         "resource":  "message",
-                                         "text":  "={{ $(\u0027Preparar reset Seerr\u0027).first().json.errorMsg }}"
-                                     },
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -1368,8 +1276,11 @@
                                          "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.chatId }}",
                                          "operation":  "sendMessage",
                                          "resource":  "message",
-                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const r = $(\u0027Ejecutar sync solicitudes\u0027).first()?.json || {};\n  if (!r.ok) {\n    return \u0027⚠️ No pude completar la sincronización con Jellyfin/Radarr/Sonarr.\u0027;\n  }\n  const removed = Array.isArray(r.removedItems) ? r.removedItems : [];\n  const src = r.sources || {};\n  const srcStatus = `Jellyfin ${src.jfOk ? \u0027🟢\u0027 : \u0027🔴\u0027} · Radarr ${src.radarrOk ? \u0027🟢\u0027 : \u0027🔴\u0027} · Sonarr ${src.sonarrOk ? \u0027🟢\u0027 : \u0027🔴\u0027}`;\n  if (removed.length === 0) {\n    return `🔄 \u003cb\u003eSincronización completada\u003c/b\u003e\\n\\n✅ Todo está al día: las \u003cb\u003e${r.checkedCount || 0}\u003c/b\u003e solicitudes activas coinciden con el servidor.\\n\\n\u003ci\u003eFuentes: ${srcStatus}\u003c/i\u003e`;\n  }\n  const lines = removed.map((it) =\u003e {\n    const icon = it.mediaType === \u0027tv\u0027 ? \u0027📺\u0027 : \u0027🎬\u0027;\n    const sTxt = it.mediaType === \u0027tv\u0027 \u0026\u0026 it.season ? \u0027 T\u0027 + esc(it.season) : \u0027\u0027;\n    return `• ${icon} \u003cb\u003e${esc(it.title)}\u003c/b\u003e${sTxt} \u003ci\u003e(${esc(it.userName)} · #${esc(it.rowId)})\u003c/i\u003e — ${esc(it.reason)}`;\n  }).join(\u0027\\n\u0027);\n  return `🔄 \u003cb\u003eSincronización completada\u003c/b\u003e\\n\\n🧹 Se marcaron \u003cb\u003e${removed.length}\u003c/b\u003e solicitud${removed.length === 1 ? \u0027\u0027 : \u0027es\u0027} como eliminadas:\\n${lines}\\n\\n📌 Solicitudes activas restantes: \u003cb\u003e${r.stillActiveCount || 0}\u003c/b\u003e\\n\u003ci\u003eFuentes: ${srcStatus}\u003c/i\u003e`;\n})() }}"
+                                         "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const r = $(\u0027Ejecutar sync solicitudes\u0027).first()?.json || {};\n  if (!r.ok) {\n    return \u0027⚠️ No pude completar la sincronización con Jellyfin/Radarr/Sonarr.\u0027;\n  }\n  const removed = Array.isArray(r.removedItems) ? r.removedItems : [];\n  const promoted = Array.isArray(r.promotedItems) ? r.promotedItems : [];\n  const src = r.sources || {};\n  const srcStatus = `Jellyfin ${src.jfOk ? \u0027🟢\u0027 : \u0027🔴\u0027} · Radarr ${src.radarrOk ? \u0027🟢\u0027 : \u0027🔴\u0027} · Sonarr ${src.sonarrOk ? \u0027🟢\u0027 : \u0027🔴\u0027}`;\n  if (removed.length === 0 \u0026\u0026 promoted.length === 0) {\n    return `🔄 \u003cb\u003eSincronización completada\u003c/b\u003e\\n\\n✅ Todo está al día: las \u003cb\u003e${r.checkedCount || 0}\u003c/b\u003e solicitudes activas coinciden con el servidor.\\n\\n\u003ci\u003eFuentes: ${srcStatus}\u003c/i\u003e`;\n  }\n  const fmt = (list) =\u003e list.map((it) =\u003e {\n    const icon = it.mediaType === \u0027tv\u0027 ? \u0027📺\u0027 : \u0027🎬\u0027;\n    const sTxt = it.mediaType === \u0027tv\u0027 \u0026\u0026 it.season ? \u0027 T\u0027 + esc(it.season) : \u0027\u0027;\n    return `• ${icon} \u003cb\u003e${esc(it.title)}\u003c/b\u003e${sTxt} \u003ci\u003e(${esc(it.userName)} · #${esc(it.rowId)})\u003c/i\u003e — ${esc(it.reason)}`;\n  }).join(\u0027\\n\u0027);\n  const sections = [];\n  if (promoted.length \u003e 0) {\n    sections.push(`✅ Se promovieron \u003cb\u003e${promoted.length}\u003c/b\u003e solicitud${promoted.length === 1 ? \u0027\u0027 : \u0027es\u0027} a disponibles:\\n${fmt(promoted)}`);\n  }\n  if (removed.length \u003e 0) {\n    sections.push(`🧹 Se marcaron \u003cb\u003e${removed.length}\u003c/b\u003e solicitud${removed.length === 1 ? \u0027\u0027 : \u0027es\u0027} como eliminadas:\\n${fmt(removed)}`);\n  }\n  return `🔄 \u003cb\u003eSincronización completada\u003c/b\u003e\\n\\n${sections.join(\u0027\\n\\n\u0027)}\\n\\n📌 Solicitudes activas restantes: \u003cb\u003e${r.stillActiveCount || 0}\u003c/b\u003e\\n\u003ci\u003eFuentes: ${srcStatus}\u003c/i\u003e`;\n})() }}"
                                      },
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -1387,7 +1298,7 @@
                                        1152
                                    ],
                       "parameters":  {
-                                         "jsCode":  "// Parsea /resetcuota \u003cnombre|ID|todos\u003e [cantidad] y devuelve 1..N items destino o 1 error\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst norm = (s) =\u003e String(s ?? \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027);\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\n\nif (!rawArgs) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: [\n        \u0027ℹ️ \u003cb\u003eUso de /resetcuota\u003c/b\u003e\u0027,\n        \u0027\u0027,\n        \u0027• \u003ccode\u003e/resetcuota todos\u003c/code\u003e — resetea a 5 consultas a todos\u0027,\n        \u0027• \u003ccode\u003e/resetcuota todos 10\u003c/code\u003e — fija 10 consultas a todos\u0027,\n        \u0027• \u003ccode\u003e/resetcuota Alex\u003c/code\u003e — resetea a 5 consultas a Alex\u0027,\n        \u0027• \u003ccode\u003e/resetcuota Alex 8\u003c/code\u003e — fija 8 consultas a Alex\u0027,\n        \u0027\u0027,\n        \u0027💡 Usa /usuarios para ver nombres e IDs.\u0027\n      ].join(\u0027\\n\u0027)\n    }\n  }];\n}\n\nconst tokens = rawArgs.split(/\\s+/).filter(Boolean);\nlet amount = 5;\nlet targetQuery = rawArgs;\nif (tokens.length \u003e= 2 \u0026\u0026 /^\\d+$/.test(tokens[tokens.length - 1])) {\n  amount = Number(tokens[tokens.length - 1]);\n  targetQuery = tokens.slice(0, -1).join(\u0027 \u0027).trim();\n}\n\nif (!Number.isInteger(amount) || amount \u003c 1 || amount \u003e 50) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: \u0027⚠️ La cantidad debe ser un número entero entre \u003cb\u003e1\u003c/b\u003e y \u003cb\u003e50\u003c/b\u003e (ej. \u003ccode\u003e/resetcuota Alex 10\u003c/code\u003e).\u0027\n    }\n  }];\n}\n\nconst qNorm = norm(targetQuery);\nconst isAll = qNorm === \u0027todos\u0027 || qNorm === \u0027all\u0027 || qNorm === \u0027*\u0027;\n\nlet targets = [];\nif (isAll) {\n  targets = users.filter((u) =\u003e !u.isUnlimited \u0026\u0026 String(u.chatId) !== String(ctx.adminChatId));\n  if (targets.length === 0) {\n    return [{\n      json: {\n        ok: false,\n        adminMsg: \u0027ℹ️ No hay usuarios con cuota limitada para resetear.\u0027\n      }\n    }];\n  }\n} else {\n  const fieldsOf = (u) =\u003e [u.chatId, u.userName, u.jellyfinUserName, u.seerrDisplayName].map(norm).filter(Boolean);\n  targets = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f === qNorm));\n  if (targets.length === 0) {\n    targets = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f.includes(qNorm)));\n  }\n  if (targets.length === 0) {\n    return [{\n      json: {\n        ok: false,\n        adminMsg: `⚠️ No encontré ningún usuario que coincida con \u003cb\u003e${esc(targetQuery)}\u003c/b\u003e.\\n\\nUsa /usuarios para ver los nombres e IDs registrados.`\n      }\n    }];\n  }\n  if (targets.length \u003e 1) {\n    const opts = targets.map((u) =\u003e `• \u003cb\u003e${esc(u.userName || \u0027Sin nombre\u0027)}\u003c/b\u003e${u.jellyfinUserName ? ` (${esc(u.jellyfinUserName)})` : \u0027\u0027} · \u003ccode\u003e${esc(u.chatId)}\u003c/code\u003e`).join(\u0027\\n\u0027);\n    return [{\n      json: {\n        ok: false,\n        adminMsg: `⚠️ Encontré varios usuarios para \u003cb\u003e${esc(targetQuery)}\u003c/b\u003e. Especifica el nombre exacto o su ID:\\n\\n${opts}`\n      }\n    }];\n  }\n  if (targets[0].isUnlimited || String(targets[0].chatId) === String(ctx.adminChatId)) {\n    return [{\n      json: {\n        ok: false,\n        adminMsg: `ℹ️ \u003cb\u003e${esc(targets[0].userName || targets[0].chatId)}\u003c/b\u003e ya tiene consultas \u003cb\u003eilimitadas\u003c/b\u003e, no necesita reset de cuota.`\n      }\n    }];\n  }\n}\n\nconst namesList = targets.map((u) =\u003e String(u.userName || u.jellyfinUserName || u.chatId)).join(\u0027, \u0027);\nreturn targets.map((u) =\u003e ({\n  json: {\n    ok: true,\n    isAll,\n    amount,\n    nowIso: ctx.nowIso,\n    targetChatId: String(u.chatId),\n    targetName: String(u.userName || \u0027amigo\u0027),\n    targetJf: String(u.jellyfinUserName || u.seerrDisplayName || \u0027\u0027),\n    totalCount: targets.length,\n    namesList\n  }\n}));",
+                                         "jsCode":  "// Parsea /resetia \u003cnombre|ID|todos\u003e [cantidad] (alias: /resetcuota) y devuelve 1..N items destino o plantillas copiables\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst norm = (s) =\u003e String(s ?? \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027);\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx;\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\n\nif (!rawArgs) {\n  const limited = users\n    .filter((u) =\u003e !u.isUnlimited \u0026\u0026 String(u.chatId) !== String(ctx.adminChatId))\n    .slice(0, 8)\n    .map((u) =\u003e {\n      const n = String(u.userName || u.jellyfinUserName || u.chatId).trim();\n      return `• \u003ccode\u003e/resetia ${esc(n)} 10\u003c/code\u003e`;\n    });\n  return [{\n    json: {\n      ok: false,\n      adminMsg: [\n        \u0027ℹ️ \u003cb\u003eUso de /resetia (consultas IA)\u003c/b\u003e \u003ci\u003e(toca para copiar 📋)\u003c/i\u003e\u0027,\n        \u0027\u0027,\n        \u0027• \u003ccode\u003e/resetia todos\u003c/code\u003e — recarga 5 consultas a todos\u0027,\n        \u0027• \u003ccode\u003e/resetia todos 10\u003c/code\u003e — fija 10 consultas a todos\u0027,\n        ...(limited.length \u003e 0 ? [\u0027\u0027, \u0027\u003cb\u003ePor usuario:\u003c/b\u003e\u0027, ...limited] : []),\n      ].join(\u0027\\n\u0027)\n    }\n  }];\n}\n\nconst tokens = rawArgs.split(/\\s+/).filter(Boolean);\nlet amount = 5;\nlet targetQuery = rawArgs;\nif (tokens.length \u003e= 2 \u0026\u0026 /^\\d+$/.test(tokens[tokens.length - 1])) {\n  amount = Number(tokens[tokens.length - 1]);\n  targetQuery = tokens.slice(0, -1).join(\u0027 \u0027).trim();\n}\n\nif (!Number.isInteger(amount) || amount \u003c 1 || amount \u003e 50) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: \u0027⚠️ La cantidad debe ser un número entero entre \u003cb\u003e1\u003c/b\u003e y \u003cb\u003e50\u003c/b\u003e (ej. \u003ccode\u003e/resetia Alex 10\u003c/code\u003e).\u0027\n    }\n  }];\n}\n\nconst qNorm = norm(targetQuery);\nconst isAll = qNorm === \u0027todos\u0027 || qNorm === \u0027all\u0027 || qNorm === \u0027*\u0027;\n\nlet targets = [];\nif (isAll) {\n  targets = users.filter((u) =\u003e !u.isUnlimited \u0026\u0026 String(u.chatId) !== String(ctx.adminChatId));\n  if (targets.length === 0) {\n    return [{\n      json: {\n        ok: false,\n        adminMsg: \u0027ℹ️ No hay usuarios con cuota limitada para resetear.\u0027\n      }\n    }];\n  }\n} else {\n  const fieldsOf = (u) =\u003e [u.chatId, u.userName, u.jellyfinUserName, u.seerrDisplayName].map(norm).filter(Boolean);\n  targets = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f === qNorm));\n  if (targets.length === 0) {\n    targets = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f.includes(qNorm)));\n  }\n  if (targets.length === 0) {\n    return [{\n      json: {\n        ok: false,\n        adminMsg: `⚠️ No encontré ningún usuario que coincida con \u003cb\u003e${esc(targetQuery)}\u003c/b\u003e.\\n\\nUsa /usuarios para ver los nombres e IDs registrados.`\n      }\n    }];\n  }\n  if (targets.length \u003e 1) {\n    const opts = targets.map((u) =\u003e `• \u003cb\u003e${esc(u.userName || \u0027Sin nombre\u0027)}\u003c/b\u003e${u.jellyfinUserName ? ` (${esc(u.jellyfinUserName)})` : \u0027\u0027} · \u003ccode\u003e${esc(u.chatId)}\u003c/code\u003e`).join(\u0027\\n\u0027);\n    return [{\n      json: {\n        ok: false,\n        adminMsg: `⚠️ Encontré varios usuarios para \u003cb\u003e${esc(targetQuery)}\u003c/b\u003e. Especifica el nombre exacto o su ID:\\n\\n${opts}`\n      }\n    }];\n  }\n  if (targets[0].isUnlimited || String(targets[0].chatId) === String(ctx.adminChatId)) {\n    return [{\n      json: {\n        ok: false,\n        adminMsg: `ℹ️ \u003cb\u003e${esc(targets[0].userName || targets[0].chatId)}\u003c/b\u003e ya tiene consultas \u003cb\u003eilimitadas\u003c/b\u003e, no necesita reset de cuota.`\n      }\n    }];\n  }\n}\n\nconst namesList = targets.map((u) =\u003e String(u.userName || u.jellyfinUserName || u.chatId)).join(\u0027, \u0027);\nreturn targets.map((u) =\u003e ({\n  json: {\n    ok: true,\n    isAll,\n    amount,\n    nowIso: ctx.nowIso,\n    targetChatId: String(u.chatId),\n    targetName: String(u.userName || \u0027amigo\u0027),\n    targetJf: String(u.jellyfinUserName || u.seerrDisplayName || \u0027\u0027),\n    totalCount: targets.length,\n    namesList\n  }\n}));",
                                          "language":  "javaScript",
                                          "mode":  "runOnceForAllItems"
                                      },
@@ -1428,33 +1339,6 @@
 
                                                      }
                                      }
-                  },
-                  {
-                      "id":  "340f9c59-4cdd-431c-8f0b-661428be91b7",
-                      "name":  "Avisar uso o error resetcuota",
-                      "type":  "n8n-nodes-base.telegram",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       1456,
-                                       1248
-                                   ],
-                      "parameters":  {
-                                         "additionalFields":  {
-                                                                  "appendAttribution":  false,
-                                                                  "parse_mode":  "HTML"
-                                                              },
-                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.adminChatId }}",
-                                         "operation":  "sendMessage",
-                                         "resource":  "message",
-                                         "text":  "={{ String($(\u0027Preparar reset de cuota\u0027).first().json?.adminMsg || \u0027⚠️ No se pudo procesar /resetcuota.\u0027) }}"
-                                     },
-                      "executeOnce":  true,
-                      "credentials":  {
-                                          "telegramApi":  {
-                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
-                                                              "name":  "Telegram account"
-                                                          }
-                                      }
                   },
                   {
                       "id":  "e34d1a37-bacb-441c-a4b8-963ecbc4ab65",
@@ -1576,6 +1460,9 @@
                                          "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const numEmoji = (n) =\u003e {\n    const v = Math.max(0, Math.floor(Number(n) || 0));\n    if (v === 10) return \u0027🔟\u0027;\n    const d = [\u00270️⃣\u0027,\u00271️⃣\u0027,\u00272️⃣\u0027,\u00273️⃣\u0027,\u00274️⃣\u0027,\u00275️⃣\u0027,\u00276️⃣\u0027,\u00277️⃣\u0027,\u00278️⃣\u0027,\u00279️⃣\u0027];\n    return String(v).split(\u0027\u0027).map(ch =\u003e d[Number(ch)] ?? ch).join(\u0027\u0027);\n  };\n  const all = $(\u0027Preparar reset de cuota\u0027).all().map((i) =\u003e i.json);\n  const first = all[0] || {};\n  const qWord = first.amount === 1 ? \u0027consulta\u0027 : \u0027consultas\u0027;\n  if (first.isAll) {\n    const uWord = all.length === 1 ? \u0027usuario\u0027 : \u0027usuarios\u0027;\n    return `✅ \u003cb\u003eCuota reseteada para todos los usuarios\u003c/b\u003e\\n\\n👥 Actualizados: \u003cb\u003e${all.length} ${uWord}\u003c/b\u003e (${esc(first.namesList)})\\n💬 Nuevo saldo: ${numEmoji(first.amount)} \u003cb\u003e${qWord}\u003c/b\u003e c/u\\n📩 Usuarios notificados por Telegram.\\n\u003ci\u003e(Los usuarios con acceso ilimitado no se modificaron.)\u003c/i\u003e`;\n  }\n  const jfPart = first.targetJf ? `\u003ccode\u003e${esc(first.targetJf)}\u003c/code\u003e · ` : \u0027\u0027;\n  return `✅ \u003cb\u003eCuota reseteada\u003c/b\u003e\\n\\n👤 \u003cb\u003e${esc(first.targetName)}\u003c/b\u003e (${jfPart}\u003ccode\u003e${esc(first.targetChatId)}\u003c/code\u003e)\\n💬 Nuevo saldo: ${numEmoji(first.amount)} \u003cb\u003e${qWord}\u003c/b\u003e\\n📩 Usuario notificado por Telegram.`;\n})() }}"
                                      },
                       "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -1593,7 +1480,7 @@
                                        1440
                                    ],
                       "parameters":  {
-                                         "jsCode":  "// Parsea /anuncio \u003cusuario|todos\u003e \u003cmensaje\u003e y genera 1..N destinos o mensaje de uso/error\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst norm = (s) =\u003e String(s || \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027);\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx || {};\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\n\nconst usageMsg = [\n  \u0027ℹ️ \u003cb\u003eUso de /anuncio\u003c/b\u003e\u0027,\n  \u0027\u0027,\n  \u0027• \u003ccode\u003e/anuncio Alex Hola, ya tenemos programa de reciclaje...\u003c/code\u003e\u0027,\n  \u0027• \u003ccode\u003e/anuncio todos Mantenimiento hoy a las 11 PM...\u003c/code\u003e\u0027,\n  \u0027\u0027,\n  \u0027💡 \u003ci\u003ePuedes escribir el nombre de Telegram, usuario Jellyfin, chatId o \u003ccode\u003etodos\u003c/code\u003e.\u003c/i\u003e\u0027\n].join(\u0027\\n\u0027);\n\nconst m = rawArgs.match(/^(\\S+)\\s+([\\s\\S]+)$/);\nif (!m) {\n  return [{ json: { ok: false, adminMsg: usageMsg } }];\n}\n\nconst targetQuery = m[1].trim();\nconst bodyRaw = m[2].trim();\nif (!bodyRaw) {\n  return [{ json: { ok: false, adminMsg: usageMsg } }];\n}\n\nconst qNorm = norm(targetQuery);\nconst isAll = [\u0027todos\u0027, \u0027all\u0027, \u0027*\u0027].includes(qNorm);\n\nlet targets = [];\nif (isAll) {\n  targets = users.filter((u) =\u003e String(u.chatId) !== String(ctx.adminChatId) \u0026\u0026 Boolean(u.isAllowed));\n  if (targets.length === 0) {\n    return [{ json: { ok: false, adminMsg: \u0027ℹ️ No hay usuarios invitados activos a quienes enviar el anuncio.\u0027 } }];\n  }\n} else {\n  const fieldsOf = (u) =\u003e [u.chatId, u.userName, u.jellyfinUserName, u.seerrDisplayName].map(norm).filter(Boolean);\n  targets = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f === qNorm));\n  if (targets.length === 0) {\n    targets = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f.includes(qNorm)));\n  }\n  if (targets.length === 0) {\n    return [{ json: { ok: false, adminMsg: `⚠️ No encontré ningún usuario que coincida con \u003cb\u003e${esc(targetQuery)}\u003c/b\u003e.\\n\\nUsa /usuarios para ver los nombres registrados.` } }];\n  }\n  if (targets.length \u003e 1) {\n    const opts = targets.map((u) =\u003e `• \u003cb\u003e${esc(u.userName || \u0027Sin nombre\u0027)}\u003c/b\u003e${u.jellyfinUserName ? ` (${esc(u.jellyfinUserName)})` : \u0027\u0027} · \u003ccode\u003e${esc(u.chatId)}\u003c/code\u003e`).join(\u0027\\n\u0027);\n    return [{ json: { ok: false, adminMsg: `⚠️ Encontré varios usuarios para \u003cb\u003e${esc(targetQuery)}\u003c/b\u003e. Especifica el nombre exacto o su ID:\\n\\n${opts}` } }];\n  }\n}\n\nconst msgHtml = Boolean(ctx.rawHtml) ? bodyRaw : esc(bodyRaw);\nconst namesList = targets.map((u) =\u003e `${u.userName || u.chatId}${u.jellyfinUserName ? ` (${u.jellyfinUserName})` : \u0027\u0027}`).join(\u0027, \u0027);\n\nreturn targets.map((u) =\u003e ({\n  json: {\n    ok: true,\n    isAll,\n    targetChatId: String(u.chatId),\n    targetName: String(u.userName || u.jellyfinUserName || u.chatId),\n    msgHtml,\n    totalCount: targets.length,\n    namesList,\n  },\n}));",
+                                         "jsCode":  "// Parsea /msg \u003cusuario|todos\u003e \u003cmensaje\u003e (alias: /anuncio, /aviso) y genera 1..N destinos o plantillas copiables en 1 toque\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst norm = (s) =\u003e String(s || \u0027\u0027).trim().toLowerCase().normalize(\u0027NFD\u0027).replace(/[\\u0300-\\u036f]/g, \u0027\u0027);\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx || {};\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\n\nconst activeGuests = users\n  .filter((u) =\u003e String(u.chatId) !== String(ctx.adminChatId) \u0026\u0026 Boolean(u.isAllowed))\n  .slice(0, 8)\n  .map((u) =\u003e {\n    const n = String(u.userName || u.jellyfinUserName || u.chatId).trim();\n    const jf = u.jellyfinUserName \u0026\u0026 norm(u.jellyfinUserName) !== norm(n) ? ` (${esc(u.jellyfinUserName)})` : \u0027\u0027;\n    return `• \u003ccode\u003e/msg ${esc(n)} \u003c/code\u003e${jf}`;\n  });\n\nconst usageMsg = [\n  \u0027ℹ️ \u003cb\u003eUso de /msg (enviar aviso)\u003c/b\u003e \u003ci\u003e(toca una plantilla para copiar 📋)\u003c/i\u003e\u0027,\n  \u0027\u0027,\n  \u0027• \u003ccode\u003e/msg todos \u003c/code\u003e \u003ci\u003e(a todos los invitados activos)\u003c/i\u003e\u0027,\n  ...activeGuests,\n  \u0027\u0027,\n  \u0027\u003ci\u003eEjemplo:\u003c/i\u003e \u003ccode\u003e/msg todos Mantenimiento hoy a las 11 PM\u003c/code\u003e\u0027\n].join(\u0027\\n\u0027);\n\nconst m = rawArgs.match(/^(\\S+)\\s+([\\s\\S]+)$/);\nif (!m) {\n  return [{ json: { ok: false, adminMsg: usageMsg } }];\n}\n\nconst targetQuery = m[1].trim();\nconst bodyRaw = m[2].trim();\nif (!bodyRaw) {\n  return [{ json: { ok: false, adminMsg: usageMsg } }];\n}\n\nconst qNorm = norm(targetQuery);\nconst isAll = [\u0027todos\u0027, \u0027all\u0027, \u0027*\u0027].includes(qNorm);\n\nlet targets = [];\nif (isAll) {\n  targets = users.filter((u) =\u003e String(u.chatId) !== String(ctx.adminChatId) \u0026\u0026 Boolean(u.isAllowed));\n  if (targets.length === 0) {\n    return [{ json: { ok: false, adminMsg: \u0027ℹ️ No hay usuarios invitados activos a quienes enviar el mensaje.\u0027 } }];\n  }\n} else {\n  const fieldsOf = (u) =\u003e [u.chatId, u.userName, u.jellyfinUserName, u.seerrDisplayName].map(norm).filter(Boolean);\n  targets = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f === qNorm));\n  if (targets.length === 0) {\n    targets = users.filter((u) =\u003e fieldsOf(u).some((f) =\u003e f.includes(qNorm)));\n  }\n  if (targets.length === 0) {\n    return [{ json: { ok: false, adminMsg: `⚠️ No encontré ningún usuario que coincida con \u003cb\u003e${esc(targetQuery)}\u003c/b\u003e.\\n\\nUsa /usuarios para ver los nombres registrados.` } }];\n  }\n  if (targets.length \u003e 1) {\n    const opts = targets.map((u) =\u003e `• \u003cb\u003e${esc(u.userName || \u0027Sin nombre\u0027)}\u003c/b\u003e${u.jellyfinUserName ? ` (${esc(u.jellyfinUserName)})` : \u0027\u0027} · \u003ccode\u003e${esc(u.chatId)}\u003c/code\u003e`).join(\u0027\\n\u0027);\n    return [{ json: { ok: false, adminMsg: `⚠️ Encontré varios usuarios para \u003cb\u003e${esc(targetQuery)}\u003c/b\u003e. Especifica el nombre exacto o su ID:\\n\\n${opts}` } }];\n  }\n}\n\nconst msgHtml = Boolean(ctx.rawHtml) ? bodyRaw : esc(bodyRaw);\nconst namesList = targets.map((u) =\u003e `${u.userName || u.chatId}${u.jellyfinUserName ? ` (${u.jellyfinUserName})` : \u0027\u0027}`).join(\u0027, \u0027);\n\nreturn targets.map((u) =\u003e ({\n  json: {\n    ok: true,\n    isAll,\n    targetChatId: String(u.chatId),\n    targetName: String(u.userName || u.jellyfinUserName || u.chatId),\n    msgHtml,\n    totalCount: targets.length,\n    namesList,\n  },\n}));",
                                          "mode":  "runOnceForAllItems"
                                      }
                   },
@@ -1634,33 +1521,6 @@
                                      }
                   },
                   {
-                      "id":  "fb026bf0-ccf5-41c3-a87a-d7fa1033e483",
-                      "name":  "Avisar uso o error anuncio",
-                      "type":  "n8n-nodes-base.telegram",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       1408,
-                                       1552
-                                   ],
-                      "parameters":  {
-                                         "additionalFields":  {
-                                                                  "appendAttribution":  false,
-                                                                  "disable_web_page_preview":  true,
-                                                                  "parse_mode":  "HTML"
-                                                              },
-                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.chatId }}",
-                                         "operation":  "sendMessage",
-                                         "resource":  "message",
-                                         "text":  "={{ $json.adminMsg }}"
-                                     },
-                      "credentials":  {
-                                          "telegramApi":  {
-                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
-                                                              "name":  "Telegram account"
-                                                          }
-                                      }
-                  },
-                  {
                       "id":  "38e5f33a-a648-4b38-8419-7048faa637ea",
                       "name":  "Enviar anuncio al usuario",
                       "type":  "n8n-nodes-base.telegram",
@@ -1681,6 +1541,9 @@
                                          "text":  "={{ $json.msgHtml }}"
                                      },
                       "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -1709,6 +1572,9 @@
                                          "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const first = $(\u0027Preparar anuncio\u0027).first().json;\n  const sent = $(\u0027Enviar anuncio al usuario\u0027).all().filter((i) =\u003e !i.json?.error).length;\n  return `✅ \u003cb\u003eAnuncio enviado\u003c/b\u003e (${sent}/${first.totalCount})\\n👥 Destinatario(s): \u003cb\u003e${esc(first.namesList)}\u003c/b\u003e`;\n})() }}"
                                      },
                       "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -1746,7 +1612,7 @@
                                        1792
                                    ],
                       "parameters":  {
-                                         "jsCode":  "// Parsea /ofrecerreciclaje \u003cid_solicitud\u003e [nota_opcional] y arma mensaje + botones reales rec|yes|\u003cid\u003e y rec|keep|\u003cid\u003e\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst tz = \u0027America/Mexico_City\u0027;\nconst months = [\u0027ene\u0027,\u0027feb\u0027,\u0027mar\u0027,\u0027abr\u0027,\u0027may\u0027,\u0027jun\u0027,\u0027jul\u0027,\u0027ago\u0027,\u0027sep\u0027,\u0027oct\u0027,\u0027nov\u0027,\u0027dic\u0027];\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx || {};\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\nconst m = rawArgs.match(/^#?(\\d+)(?:\\s+([\\s\\S]+))?$/);\n\nif (!m) {\n  return [{\n    json: {\n      ok: false,\n      adminMsg: \u0027ℹ️ \u003cb\u003eUso de /ofrecerreciclaje\u003c/b\u003e\\n\\n• \u003ccode\u003e/ofrecerreciclaje \u0026lt;id\u0026gt; [nota opcional]\u003c/code\u003e\\n\u003ci\u003eEjemplo:\u003c/i\u003e \u003ccode\u003e/ofrecerreciclaje 7\u003c/code\u003e\\n\\nEnvía al invitado los botones reales de ♻️ Reciclar espacio (+1/+2 pts) o Mantener hasta su vencimiento.\u0027,\n    },\n  }];\n}\n\nconst rowId = Number(m[1]);\nconst customNote = String(m[2] || \u0027\u0027).trim();\nconst reqs = $(\u0027Cargar solicitudes oferta reciclaje\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst row = reqs.find((r) =\u003e Number(r.id) === rowId);\n\nif (!row) {\n  return [{ json: { ok: false, adminMsg: `⚠️ No encontré la solicitud \u003ccode\u003e#${rowId}\u003c/code\u003e en \u003ccode\u003ejellybot_requests\u003c/code\u003e.` } }];\n}\nif (String(row.chatId || \u0027\u0027) === String(ctx.adminChatId)) {\n  return [{ json: { ok: false, adminMsg: `⚠️ La solicitud \u003ccode\u003e#${rowId}\u003c/code\u003e pertenece al administrador; el programa de reciclaje aplica solo a invitados.` } }];\n}\nif (Boolean(row.recycledByUser) || ![\u0027available\u0027, \u0027tracking\u0027].includes(String(row.status || \u0027\u0027).toLowerCase())) {\n  return [{ json: { ok: false, adminMsg: `⚠️ La solicitud \u003ccode\u003e#${rowId}\u003c/code\u003e (\u003cb\u003e${esc(row.title)}\u003c/b\u003e) tiene estado \u003ccode\u003e${esc(row.status || \u0027desconocido\u0027)}\u003c/code\u003e y no puede ofrecerse para reciclaje.` } }];\n}\n\nconst isTv = row.mediaType === \u0027tv\u0027;\nconst yr = row.year ? ` (${esc(row.year)})` : \u0027\u0027;\nconst sTxt = isTv \u0026\u0026 row.season ? ` — Temporada ${esc(row.season)}` : \u0027\u0027;\nconst ptsTxt = isTv ? \u0027+2 puntos\u0027 : \u0027+1 punto\u0027;\nconst btnYes = isTv ? \u0027♻️ Sí, reciclar espacio (+2 pts)\u0027 : \u0027♻️ Sí, reciclar espacio (+1 pt)\u0027;\n\nlet expDateHuman = \u0027\u0027;\nif (row.expiresAt) {\n  const dt = DateTime.fromISO(String(row.expiresAt)).setZone(tz);\n  if (dt.isValid) expDateHuman = `${dt.day} ${months[dt.month - 1]}`;\n}\nconst btnKeep = expDateHuman ? `⏳ Mantener hasta el ${expDateHuman}` : \u0027⏳ Mantener disponible\u0027;\n\nconst introLine = customNote\n  ? esc(customNote)\n  : (isTv\n      ? `Si ya terminaste de ver esta temporada en Jellyfin 🍿, ¿podemos reciclar el espacio ahora o prefieres mantenerla${expDateHuman ? ` hasta el \u003cb\u003e${esc(expDateHuman)}\u003c/b\u003e` : \u0027\u0027}?`\n      : `Si ya terminaste de ver esta película en Jellyfin 🍿, ¿podemos reciclar el espacio ahora o prefieres mantenerla${expDateHuman ? ` hasta el \u003cb\u003e${esc(expDateHuman)}\u003c/b\u003e` : \u0027\u0027}?`);\n\nconst icon = isTv ? \u0027📺\u0027 : \u0027🎬\u0027;\nconst msgHtml = `${icon} \u003cb\u003e¿Ya terminaste ${esc(row.title || \u0027tu solicitud\u0027)}${yr}${sTxt}?\u003c/b\u003e\\n\\n${introLine}\\n\\n♻️ \u003ci\u003eSi eliges reciclar espacio, ganas \u003cb\u003e${ptsTxt}\u003c/b\u003e (5 pts → 🥈 Plata: 2 pelis/7d · 10 pts → 🥇 Oro: 3 pelis/7d y 2 temps/10d).\u003c/i\u003e`;\n\nreturn [{\n  json: {\n    ok: true,\n    rowId,\n    targetChatId: String(row.chatId),\n    targetUserName: String(row.userName || row.chatId),\n    title: String(row.title || \u0027Contenido\u0027),\n    season: String(row.season || \u0027\u0027),\n    isTv,\n    expDateHuman,\n    msgHtml,\n    btnYes,\n    btnKeep,\n    cbYes: `rec|yes|${rowId}`,\n    cbKeep: `rec|keep|${rowId}`,\n  },\n}];",
+                                         "jsCode":  "// Parsea /recicla \u003cid_solicitud\u003e [nota_opcional] (alias: /ofrecerreciclaje) y arma mensaje + botones reales rec|yes|\u003cid\u003e y rec|keep|\u003cid\u003e\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst tz = \u0027America/Mexico_City\u0027;\nconst months = [\u0027ene\u0027,\u0027feb\u0027,\u0027mar\u0027,\u0027abr\u0027,\u0027may\u0027,\u0027jun\u0027,\u0027jul\u0027,\u0027ago\u0027,\u0027sep\u0027,\u0027oct\u0027,\u0027nov\u0027,\u0027dic\u0027];\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx || {};\nconst reqs = $(\u0027Cargar solicitudes oferta reciclaje\u0027).all().map((i) =\u003e i.json).filter((r) =\u003e r \u0026\u0026 r.id);\nconst rawArgs = String(ctx.commandArgs || \u0027\u0027).trim();\nconst m = rawArgs.match(/^#?(\\d+)(?:\\s+([\\s\\S]+))?$/);\n\nif (!m) {\n  const candidates = [...reqs]\n    .filter((r) =\u003e String(r.chatId || \u0027\u0027) !== String(ctx.adminChatId) \u0026\u0026 !Boolean(r.recycledByUser) \u0026\u0026 [\u0027available\u0027, \u0027tracking\u0027].includes(String(r.status || \u0027\u0027).toLowerCase()))\n    .sort((a, b) =\u003e Number(b.id) - Number(a.id))\n    .slice(0, 8)\n    .map((r) =\u003e {\n      const icon = r.mediaType === \u0027tv\u0027 ? \u0027📺\u0027 : \u0027🎬\u0027;\n      const sTxt = r.mediaType === \u0027tv\u0027 \u0026\u0026 r.season ? ` T${esc(r.season)}` : \u0027\u0027;\n      return `• \u003ccode\u003e/recicla ${r.id}\u003c/code\u003e — ${icon} \u003cb\u003e${esc(r.title || \u0027Título\u0027)}\u003c/b\u003e${sTxt} (${esc(r.userName || \u0027Invitado\u0027)})`;\n    });\n  return [{\n    json: {\n      ok: false,\n      adminMsg: [\n        \u0027ℹ️ \u003cb\u003eUso de /recicla\u003c/b\u003e \u003ci\u003e(toca para copiar 📋)\u003c/i\u003e\u0027,\n        \u0027\u0027,\n        \u0027• \u003ccode\u003e/recicla \u0026lt;id\u0026gt; [nota opcional]\u003c/code\u003e\u0027,\n        ...(candidates.length \u003e 0 ? [\u0027\u0027, \u0027\u003cb\u003eSolicitudes de invitados elegibles:\u003c/b\u003e\u0027, ...candidates] : [\u0027\u0027, \u0027\u003ci\u003eNo hay solicitudes de invitados disponibles para reciclar ahora.\u003c/i\u003e\u0027])\n      ].join(\u0027\\n\u0027),\n    },\n  }];\n}\n\nconst rowId = Number(m[1]);\nconst customNote = String(m[2] || \u0027\u0027).trim();\nconst row = reqs.find((r) =\u003e Number(r.id) === rowId);\n\nif (!row) {\n  return [{ json: { ok: false, adminMsg: `⚠️ No encontré la solicitud \u003ccode\u003e#${rowId}\u003c/code\u003e en \u003ccode\u003ejellybot_requests\u003c/code\u003e.` } }];\n}\nif (String(row.chatId || \u0027\u0027) === String(ctx.adminChatId)) {\n  return [{ json: { ok: false, adminMsg: `⚠️ La solicitud \u003ccode\u003e#${rowId}\u003c/code\u003e pertenece al administrador; el programa ReciCard aplica solo a invitados.` } }];\n}\nif (Boolean(row.recycledByUser) || ![\u0027available\u0027, \u0027tracking\u0027].includes(String(row.status || \u0027\u0027).toLowerCase())) {\n  return [{ json: { ok: false, adminMsg: `⚠️ La solicitud \u003ccode\u003e#${rowId}\u003c/code\u003e (\u003cb\u003e${esc(row.title)}\u003c/b\u003e) tiene estado \u003ccode\u003e${esc(row.status || \u0027desconocido\u0027)}\u003c/code\u003e y no puede ofrecerse para reciclaje.` } }];\n}\n\nconst isTv = row.mediaType === \u0027tv\u0027;\nconst yr = row.year ? ` (${esc(row.year)})` : \u0027\u0027;\nconst sTxt = isTv \u0026\u0026 row.season ? ` — Temporada ${esc(row.season)}` : \u0027\u0027;\nconst ptsTxt = isTv ? \u0027+2 puntos\u0027 : \u0027+1 punto\u0027;\nconst btnYes = isTv ? \u0027♻️ Sí, reciclar espacio (+2 pts)\u0027 : \u0027♻️ Sí, reciclar espacio (+1 pt)\u0027;\n\nlet expDateHuman = \u0027\u0027;\nif (row.expiresAt) {\n  const dt = DateTime.fromISO(String(row.expiresAt)).setZone(tz);\n  if (dt.isValid) expDateHuman = `${dt.day} ${months[dt.month - 1]}`;\n}\nconst btnKeep = expDateHuman ? `⏳ Mantener hasta el ${expDateHuman}` : \u0027⏳ Mantener disponible\u0027;\n\nconst introLine = customNote\n  ? esc(customNote)\n  : (isTv\n      ? `Si ya terminaste de ver esta temporada en Jellyfin 🍿, ¿podemos reciclar el espacio ahora o prefieres mantenerla${expDateHuman ? ` hasta el \u003cb\u003e${esc(expDateHuman)}\u003c/b\u003e` : \u0027\u0027}?`\n      : `Si ya terminaste de ver esta película en Jellyfin 🍿, ¿podemos reciclar el espacio ahora o prefieres mantenerla${expDateHuman ? ` hasta el \u003cb\u003e${esc(expDateHuman)}\u003c/b\u003e` : \u0027\u0027}?`);\n\nconst icon = isTv ? \u0027📺\u0027 : \u0027🎬\u0027;\nconst msgHtml = `${icon} \u003cb\u003e¿Ya terminaste ${esc(row.title || \u0027tu solicitud\u0027)}${yr}${sTxt}?\u003c/b\u003e\\n\\n${introLine}\\n\\n♻️ \u003ci\u003eSi eliges reciclar espacio, ganas \u003cb\u003e${ptsTxt}\u003c/b\u003e en tu ReciCard (5 pts → 🥈 Plata: 2 pelis/7d · 10 pts → 🥇 Oro: 3 pelis/7d y 2 temps/10d).\u003c/i\u003e`;\n\nreturn [{\n  json: {\n    ok: true,\n    rowId,\n    targetChatId: String(row.chatId),\n    targetUserName: String(row.userName || row.chatId),\n    title: String(row.title || \u0027Contenido\u0027),\n    season: String(row.season || \u0027\u0027),\n    isTv,\n    expDateHuman,\n    msgHtml,\n    btnYes,\n    btnKeep,\n    cbYes: `rec|yes|${rowId}`,\n    cbKeep: `rec|keep|${rowId}`,\n  },\n}];",
                                          "mode":  "runOnceForAllItems"
                                      }
                   },
@@ -1785,33 +1651,6 @@
 
                                                      }
                                      }
-                  },
-                  {
-                      "id":  "8223e855-e682-44fa-95be-337f32cca825",
-                      "name":  "Avisar uso o error oferta reciclaje",
-                      "type":  "n8n-nodes-base.telegram",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       1632,
-                                       1904
-                                   ],
-                      "parameters":  {
-                                         "additionalFields":  {
-                                                                  "appendAttribution":  false,
-                                                                  "disable_web_page_preview":  true,
-                                                                  "parse_mode":  "HTML"
-                                                              },
-                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.chatId }}",
-                                         "operation":  "sendMessage",
-                                         "resource":  "message",
-                                         "text":  "={{ $json.adminMsg }}"
-                                     },
-                      "credentials":  {
-                                          "telegramApi":  {
-                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
-                                                              "name":  "Telegram account"
-                                                          }
-                                      }
                   },
                   {
                       "id":  "aa49ce6a-83cc-4bd7-8b73-b100b7656d58",
@@ -1862,6 +1701,10 @@
                                          "resource":  "message",
                                          "text":  "={{ $(\u0027Preparar oferta reciclaje\u0027).first().json.msgHtml }}"
                                      },
+                      "onError":  "continueRegularOutput",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -1938,6 +1781,141 @@
                                          "resource":  "message",
                                          "text":  "={{ (() =\u003e {\n  const esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\n  const it = $(\u0027Preparar oferta reciclaje\u0027).first().json;\n  const sTxt = it.isTv \u0026\u0026 it.season ? ` T${esc(it.season)}` : \u0027\u0027;\n  return `✅ \u003cb\u003eOferta de reciclaje enviada\u003c/b\u003e\\n• Solicitud: \u003ccode\u003e#${it.rowId}\u003c/code\u003e — \u003cb\u003e${esc(it.title)}\u003c/b\u003e${sTxt}\\n• Usuario: \u003cb\u003e${esc(it.targetUserName)}\u003c/b\u003e\\n\u003ci\u003eBotones reales activos y aviso marcado para no duplicar.\u003c/i\u003e`;\n})() }}"
                                      },
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "19c2b5fe-0e80-4daf-a9fc-9d1fe91e0af9",
+                      "name":  "Preparar panel admin",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       960,
+                                       2144
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "// Arma el panel interactivo /admin y las vistas rápidas de perfiles y plantillas copiables con usuarios reales\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst norm = (s) =\u003e String(s ?? \u0027\u0027).trim().toLowerCase();\n\nconst ctx = $(\u0027Contexto y configuración\u0027).first().json.ctx || {};\nconst users = $(\u0027Cargar todos los usuarios\u0027).all().map((i) =\u003e i.json).filter((u) =\u003e u \u0026\u0026 u.chatId);\nconst guests = users.filter((u) =\u003e String(u.chatId) !== String(ctx.adminChatId) \u0026\u0026 Boolean(u.isAllowed));\nconst sub = String(ctx.adminSubView || \u0027panel\u0027).toLowerCase();\nconst firstGuest = guests[0] ? String(guests[0].userName || guests[0].jellyfinUserName || \u0027Usuario\u0027).trim() : \u0027Omar\u0027;\n\nif (sub === \u0027profiles\u0027) {\n  const lines = [\n    \u0027👤 \u003cb\u003eAccesos rápidos por usuario\u003c/b\u003e \u003ci\u003e(toca para copiar 📋)\u003c/i\u003e\u0027,\n    \u0027\u0027,\n    ...users.slice(0, 15).map((u) =\u003e {\n      const n = String(u.userName || u.jellyfinUserName || u.chatId).trim();\n      const jf = u.jellyfinUserName \u0026\u0026 norm(u.jellyfinUserName) !== norm(n) ? ` (${esc(u.jellyfinUserName)})` : \u0027\u0027;\n      return `• \u003cb\u003e${esc(n)}\u003c/b\u003e${jf}\\n  \u003ccode\u003e/perfil ${esc(n)}\u003c/code\u003e  ·  \u003ccode\u003e/pedidos ${esc(n)}\u003c/code\u003e`;\n    }),\n  ];\n  return [{ json: { msgText: lines.join(\u0027\\n\u0027) } }];\n}\n\nif (sub === \u0027tpl\u0027) {\n  const gNames = guests.slice(0, 5).map((u) =\u003e String(u.userName || u.jellyfinUserName || u.chatId).trim());\n  const gList = gNames.length \u003e 0 ? gNames.map((n) =\u003e `\u003ccode\u003e${esc(n)}\u003c/code\u003e`).join(\u0027 · \u0027) : \u0027\u003ci\u003esin invitados aún\u003c/i\u003e\u0027;\n  const lines = [\n    \u0027📋 \u003cb\u003ePlantillas de comandos admin\u003c/b\u003e \u003ci\u003e(toca cualquiera para copiar)\u003c/i\u003e\u0027,\n    \u0027\u0027,\n    `👥 \u003cb\u003eInvitados activos:\u003c/b\u003e ${gList}`,\n    \u0027\u0027,\n    \u0027\u003cb\u003eCuotas y Resets:\u003c/b\u003e\u0027,\n    `• \u003ccode\u003e/cuota ${esc(firstGuest)} peli 2 7\u003c/code\u003e \u003ci\u003e(pelis/días · 0=ilimitado · default)\u003c/i\u003e`,\n    `• \u003ccode\u003e/cuota ${esc(firstGuest)} serie 2 10\u003c/code\u003e \u003ci\u003e(temporadas/días)\u003c/i\u003e`,\n    `• \u003ccode\u003e/reset ${esc(firstGuest)}\u003c/code\u003e \u003ci\u003e(limpia pedidos usados en Seerr 7d)\u003c/i\u003e`,\n    `• \u003ccode\u003e/resetia ${esc(firstGuest)} 10\u003c/code\u003e · \u003ccode\u003e/resetia todos 10\u003c/code\u003e \u003ci\u003e(consultas IA)\u003c/i\u003e`,\n    \u0027\u0027,\n    \u0027\u003cb\u003ePedidos, avisos y soporte:\u003c/b\u003e\u0027,\n    `• \u003ccode\u003e/msg ${esc(firstGuest)} \u003c/code\u003e · \u003ccode\u003e/msg todos \u003c/code\u003e`,\n    `• \u003ccode\u003e/asignar 12 ${esc(firstGuest)} 3\u003c/code\u003e`,\n    \u0027• \u003ccode\u003e/recicla 7\u003c/code\u003e\u0027,\n    \u0027• \u003ccode\u003e/reply 1 Listo, ya quedó corregido\u003c/code\u003e\u0027,\n    \u0027\u0027,\n    \u0027💡 \u003ci\u003eSi escribes cualquiera de estos comandos vacío, te mostraré plantillas con tus usuarios e IDs reales.\u003c/i\u003e\u0027\n  ];\n  return [{ json: { msgText: lines.join(\u0027\\n\u0027) } }];\n}\n\nconst guestChips = guests.slice(0, 8).map((u) =\u003e {\n  const n = String(u.userName || u.jellyfinUserName || u.chatId).trim();\n  const pts = Math.max(0, Math.min(10, Number(u.recyclePoints) || 0));\n  const tier = pts \u003e= 10 ? \u0027🥇\u0027 : (pts \u003e= 5 ? \u0027🥈\u0027 : \u0027🌱\u0027);\n  return `• \u003cb\u003e${esc(n)}\u003c/b\u003e ${tier}${pts}/10 — \u003ccode\u003e/perfil ${esc(n)}\u003c/code\u003e · \u003ccode\u003e/pedidos ${esc(n)}\u003c/code\u003e`;\n});\n\nconst msgText = [\n  \u0027🛠️ \u003cb\u003ePanel de Administración — JellyBot v2.1\u003c/b\u003e\u0027,\n  \u0027\u0027,\n  \u0027Usa los botones rápidos de abajo o toca cualquier comando \u003ccode\u003e/copiable\u003c/code\u003e para pegarlo directo:\u0027,\n  \u0027\u0027,\n  ...(guestChips.length \u003e 0 ? [`\u003cb\u003eInvitados activos (${guests.length}):\u003c/b\u003e`, ...guestChips] : [\u0027\u003ci\u003eSin invitados activos todavía.\u003c/i\u003e\u0027]),\n  \u0027\u0027,\n  \u0027\u003ci\u003e💡 Tip: escribe /msg, /cuota, /reset, /resetia, /recicla, /asignar o /reply vacíos para ver plantillas con tus usuarios e IDs reales.\u003c/i\u003e\u0027\n].join(\u0027\\n\u0027);\n\nreturn [{ json: { msgText } }];",
+                                         "mode":  "runOnceForAllItems"
+                                     }
+                  },
+                  {
+                      "id":  "583c1b9a-f138-4f0f-9814-ae522ef57931",
+                      "name":  "Enviar panel admin",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1184,
+                                       2144
+                                   ],
+                      "parameters":  {
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              },
+                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.adminChatId }}",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "adm|status"
+                                                                                                                                      },
+                                                                                                                 "text":  "🟢 Estado (/status)"
+                                                                                                             },
+                                                                                                             {
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "adm|reqs"
+                                                                                                                                      },
+                                                                                                                 "text":  "📥 Pedidos (/pedidos)"
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             },
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "adm|users"
+                                                                                                                                      },
+                                                                                                                 "text":  "👥 Usuarios (/usuarios)"
+                                                                                                             },
+                                                                                                             {
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "adm|sync"
+                                                                                                                                      },
+                                                                                                                 "text":  "🔁 Sincronizar (/sync)"
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             },
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "adm|profiles"
+                                                                                                                                      },
+                                                                                                                 "text":  "👤 Perfiles (1 toque)"
+                                                                                                             },
+                                                                                                             {
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "adm|tpl"
+                                                                                                                                      },
+                                                                                                                 "text":  "📋 Plantillas rápidas"
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "operation":  "sendMessage",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "resource":  "message",
+                                         "text":  "={{ $(\u0027Preparar panel admin\u0027).first().json.msgText }}"
+                                     },
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "7b0d8aa2-0d6e-443e-a39e-66363ef0528c",
+                      "name":  "Responder al admin",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1600,
+                                       320
+                                   ],
+                      "parameters":  {
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              },
+                                         "chatId":  "={{ $(\u0027Contexto y configuración\u0027).first().json.ctx.adminChatId }}",
+                                         "operation":  "sendMessage",
+                                         "resource":  "message",
+                                         "text":  "={{ String($json.adminMsg || $json.errorMsg || $json.msgText || \u0027⚠️ No se pudo procesar el comando.\u0027) }}"
+                                     },
+                      "notes":  "Emisor unificado de respuestas de texto HTML al administrador (/usuarios y plantillas/errores de comandos parametrizados).",
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "telegramApi":  {
                                                               "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
@@ -2051,6 +2029,13 @@
                                                                            "type":  "main",
                                                                            "index":  0
                                                                        }
+                                                                   ],
+                                                                   [
+                                                                       {
+                                                                           "node":  "Preparar panel admin",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
                                                                    ]
                                                                ]
                                                   },
@@ -2065,17 +2050,6 @@
                                                                             ]
                                                                         ]
                                                            },
-                        "Preparar lista usuarios":  {
-                                                        "main":  [
-                                                                     [
-                                                                         {
-                                                                             "node":  "Enviar lista de usuarios",
-                                                                             "type":  "main",
-                                                                             "index":  0
-                                                                         }
-                                                                     ]
-                                                                 ]
-                                                    },
                         "Cargar solicitudes para asignar":  {
                                                                 "main":  [
                                                                              [
@@ -2109,7 +2083,7 @@
                                                                  ],
                                                                  [
                                                                      {
-                                                                         "node":  "Avisar uso o error asignar",
+                                                                         "node":  "Responder al admin",
                                                                          "type":  "main",
                                                                          "index":  0
                                                                      }
@@ -2160,7 +2134,7 @@
                                                                          ],
                                                                          [
                                                                              {
-                                                                                 "node":  "Avisar uso o error cuota Seerr",
+                                                                                 "node":  "Responder al admin",
                                                                                  "type":  "main",
                                                                                  "index":  0
                                                                              }
@@ -2233,7 +2207,7 @@
                                                                         ],
                                                                         [
                                                                             {
-                                                                                "node":  "Avisar uso o error responder",
+                                                                                "node":  "Responder al admin",
                                                                                 "type":  "main",
                                                                                 "index":  0
                                                                             }
@@ -2284,7 +2258,7 @@
                                                                   ],
                                                                   [
                                                                       {
-                                                                          "node":  "Avisar uso o error resetseerr",
+                                                                          "node":  "Responder al admin",
                                                                           "type":  "main",
                                                                           "index":  0
                                                                       }
@@ -2335,7 +2309,7 @@
                                                             ],
                                                             [
                                                                 {
-                                                                    "node":  "Avisar uso o error resetcuota",
+                                                                    "node":  "Responder al admin",
                                                                     "type":  "main",
                                                                     "index":  0
                                                                 }
@@ -2386,7 +2360,7 @@
                                                               ],
                                                               [
                                                                   {
-                                                                      "node":  "Avisar uso o error anuncio",
+                                                                      "node":  "Responder al admin",
                                                                       "type":  "main",
                                                                       "index":  0
                                                                   }
@@ -2437,7 +2411,7 @@
                                                                        ],
                                                                        [
                                                                            {
-                                                                               "node":  "Avisar uso o error oferta reciclaje",
+                                                                               "node":  "Responder al admin",
                                                                                "type":  "main",
                                                                                "index":  0
                                                                            }
@@ -2465,7 +2439,29 @@
                                                                                 }
                                                                             ]
                                                                         ]
-                                                           }
+                                                           },
+                        "Preparar panel admin":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Enviar panel admin",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Preparar lista usuarios":  {
+                                                        "main":  [
+                                                                     [
+                                                                         {
+                                                                             "node":  "Responder al admin",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ]
+                                                                 ]
+                                                    }
                     },
     "settings":  {
                      "executionOrder":  "v1",
@@ -2477,127 +2473,66 @@
                  },
     "nodeGroups":  [
                        {
-                           "id":  "91104d0c-7896-427f-88a9-b87fc31bb3ce",
-                           "name":  "1. Auth \u0026 Admin Router",
+                           "id":  "a76dff29-05bc-4fd1-bb2d-fc584fdee1f6",
+                           "name":  "1. Auth y carga de usuarios",
                            "nodeNames":  [
                                              "¿Es admin autorizado?",
                                              "Avisar solo admin",
-                                             "Cargar todos los usuarios",
-                                             "Enrutar comando admin"
+                                             "Cargar todos los usuarios"
                                          ],
-                           "description":  "Validates admin chatId, loads jellybot_users, and routes admin commands via a 7-way Switch."
+                           "description":  "Valida admin chatId, avisa si no es admin y carga usuarios de jellybot_users."
                        },
                        {
-                           "id":  "5024e8ab-8bfe-4b8d-beaf-af1091e07316",
-                           "name":  "2. /usuarios Directory",
+                           "id":  "6e6e2a49-2a05-4e90-babe-c69003a489a8",
+                           "name":  "2. Comandos y respuestas admin",
                            "nodeNames":  [
+                                             "Enrutar comando admin",
                                              "Consultar cuota Seerr usuarios",
                                              "Preparar lista usuarios",
-                                             "Enviar lista de usuarios"
-                                         ],
-                           "description":  "Handles /usuarios by fetching live Seerr quotas per user and sending the full admin user directory."
-                       },
-                       {
-                           "id":  "4fd02915-02e6-41a6-9555-cb499f5fbd45",
-                           "name":  "3. /asignar Request Owner",
-                           "nodeNames":  [
                                              "Cargar solicitudes para asignar",
                                              "Preparar asignación solicitud",
                                              "¿Asignación válida?",
-                                             "Avisar uso o error asignar",
                                              "Actualizar solicitud asignada",
                                              "Notificar usuario solicitud asignada",
-                                             "Confirmar asignar al admin"
-                                         ],
-                           "description":  "Handles /asignar to reassign a jellybot_requests row to a user with expiry and Telegram notifications."
-                       },
-                       {
-                           "id":  "ddc1a5f6-554f-41bb-9560-bf33cc99af59",
-                           "name":  "4. /cuotaseerr Quota Editor",
-                           "nodeNames":  [
+                                             "Confirmar asignar al admin",
                                              "Preparar cambio cuota Seerr",
                                              "¿Cambio cuota Seerr válido?",
-                                             "Avisar uso o error cuota Seerr",
                                              "Leer config actual Seerr",
                                              "Actualizar cuota en Seerr",
                                              "Verificar cuota actualizada Seerr",
-                                             "Confirmar cuota Seerr al admin"
-                                         ],
-                           "description":  "Handles /cuotaseerr, /movcuota, and /tvcuota to update and verify per-user movie/TV quotas in Seerr."
-                       },
-                       {
-                           "id":  "72665974-3a20-44a7-8172-b329703700b7",
-                           "name":  "5. /responder Reports",
-                           "nodeNames":  [
+                                             "Confirmar cuota Seerr al admin",
                                              "Cargar reportes para responder",
                                              "Preparar respuesta reporte",
                                              "¿Respuesta reporte válida?",
-                                             "Avisar uso o error responder",
                                              "Actualizar reporte respondido",
                                              "Enviar respuesta reporte al usuario",
-                                             "Confirmar respuesta al admin"
-                                         ],
-                           "description":  "Handles /responder to reply to user reports, mark them resolved in jellybot_reports, and notify both sides."
-                       },
-                       {
-                           "id":  "16e59f59-6067-4764-8927-6b09c944a973",
-                           "name":  "6. /resetseerr Cleaner",
-                           "nodeNames":  [
+                                             "Confirmar respuesta al admin",
                                              "Preparar reset Seerr",
                                              "¿Reset Seerr válido?",
                                              "Ejecutar reset Seerr",
                                              "Confirmar reset Seerr al admin",
-                                             "Avisar uso o error resetseerr"
-                                         ],
-                           "description":  "Handles /resetseerr to clear recent Seerr requests for a user via Reset Seerr User Requests v2.1."
-                       },
-                       {
-                           "id":  "b8b622d5-75e2-47c3-8a3c-75f26224c151",
-                           "name":  "7. /sync Reconcile",
-                           "nodeNames":  [
                                              "Ejecutar sync solicitudes",
-                                             "Confirmar sync al admin"
-                                         ],
-                           "description":  "Handles /sync to trigger Sync Requests With Jellyfin And Arr v2.1 and report reconciliation results to admin."
-                       },
-                       {
-                           "id":  "f9d3a144-4770-4db5-8c29-72f8c9d3d420",
-                           "name":  "8. /resetcuota AI Balance",
-                           "nodeNames":  [
+                                             "Confirmar sync al admin",
                                              "Preparar reset de cuota",
                                              "¿Reset válido?",
-                                             "Avisar uso o error resetcuota",
                                              "Actualizar cuota usuario",
                                              "Notificar usuario cuota reseteada",
-                                             "Confirmar resetcuota al admin"
-                                         ],
-                           "description":  "Handles /resetcuota to refill AI query balance for one or all guests and notify affected users."
-                       },
-                       {
-                           "id":  "884e3048-b452-44f1-9519-d789501359e0",
-                           "name":  "9. /anuncio Broadcast",
-                           "nodeNames":  [
+                                             "Confirmar resetcuota al admin",
                                              "Preparar anuncio",
                                              "¿Anuncio válido?",
-                                             "Avisar uso o error anuncio",
                                              "Enviar anuncio al usuario",
-                                             "Confirmar anuncio al admin"
-                                         ],
-                           "description":  "Envía anuncios desde JellyBot a un usuario específico o a todos los invitados activos"
-                       },
-                       {
-                           "id":  "f84c00b1-e593-4fcb-8285-7adc3ab74bd2",
-                           "name":  "10. /ofrecerreciclaje Prompt",
-                           "nodeNames":  [
+                                             "Confirmar anuncio al admin",
                                              "Cargar solicitudes oferta reciclaje",
                                              "Preparar oferta reciclaje",
                                              "¿Oferta reciclaje válida?",
-                                             "Avisar uso o error oferta reciclaje",
                                              "Enviar oferta reciclaje al usuario",
                                              "Marcar aviso reciclaje enviado",
-                                             "Confirmar oferta reciclaje al admin"
+                                             "Confirmar oferta reciclaje al admin",
+                                             "Preparar panel admin",
+                                             "Enviar panel admin",
+                                             "Responder al admin"
                                          ],
-                           "description":  "Envía manualmente a un invitado los botones reales de reciclaje (+1/+2 pts) de una solicitud activa"
+                           "description":  "Enruta los 10 comandos admin (/admin, /usuarios, /cuota, /reset, /resetia, /asignar, /reply, /msg, /recicla, /sync) y envía respuestas."
                        }
                    ],
     "tags":  [

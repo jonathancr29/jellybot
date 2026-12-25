@@ -1,0 +1,423 @@
+﻿{
+    "name":  "Process Scheduled Media Reminders v2.1",
+    "description":  "Hourly cron that checks jellybot_reminders for due movie/TV reminders, verifies Jellyfin availability, and sends Mode A Telegram action cards.",
+    "nodes":  [
+                  {
+                      "id":  "d829e693-9431-4c67-8760-914f55b2b772",
+                      "name":  "Every Hour (:00)",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.4,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "hours",
+                                                                           "hoursInterval":  1,
+                                                                           "triggerAtMinute":  0
+                                                                       }
+                                                                   ]
+                                                  }
+                                     }
+                  },
+                  {
+                      "id":  "88cc070d-aeba-424d-96cf-98d06eda6ff6",
+                      "name":  "Load Pending Reminders",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       272,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "operation":  "get",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REMINDERS",
+                                                             "cachedResultName":  "jellybot_reminders"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "status",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "pending"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "returnAll":  true
+                                     }
+                  },
+                  {
+                      "id":  "e16403c2-61e7-45d0-aac8-77121fa1f99d",
+                      "name":  "Filter Due Reminders",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       496,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "jsCode":  "// Keeps only pending reminders whose remindAt timestamp is due (\u003c= now)\nconst now = DateTime.now();\nconst due = [];\nfor (const item of $input.all()) {\n  const r = item.json || {};\n  if (!r.id || !r.chatId || !r.remindAt) continue;\n  const dt = DateTime.fromISO(String(r.remindAt));\n  if (!dt.isValid) continue;\n  if (dt \u003c= now) {\n    due.push({\n      json: {\n        id: Number(r.id),\n        chatId: String(r.chatId),\n        userName: String(r.userName || \u0027amigo\u0027),\n        mediaType: String(r.mediaType || \u0027movie\u0027) === \u0027tv\u0027 ? \u0027tv\u0027 : \u0027movie\u0027,\n        tmdbId: String(r.tmdbId || \u0027\u0027),\n        title: String(r.title || \u0027Contenido\u0027),\n        year: String(r.year || \u0027N/D\u0027),\n        season: Number(r.season) || 0,\n        remindAt: String(r.remindAt),\n      },\n    });\n  }\n}\nreturn due;"
+                                     }
+                  },
+                  {
+                      "id":  "4c39d624-0a5e-4a11-b7d1-3ddb5261c8d7",
+                      "name":  "Fetch Jellyfin Library Index",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       720,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "http://YOUR_JELLYFIN_HOST:8096/Items?Recursive=true\u0026IncludeItemTypes=Movie,Series\u0026Fields=ProviderIds",
+                                         "authentication":  "genericCredentialType",
+                                         "genericAuthType":  "httpHeaderAuth",
+                                         "options":  {
+                                                         "timeout":  15000,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "fullResponse":  false,
+                                                                                           "neverError":  true
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  3,
+                      "waitBetweenTries":  5000,
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "httpHeaderAuth":  {
+                                                                 "id":  "YOUR_JELLYFIN_CREDENTIAL_ID",
+                                                                 "name":  "Jellyfin Search"
+                                                             }
+                                      }
+                  },
+                  {
+                      "id":  "7e729396-c70e-45a8-8c70-f6bf48f35ab7",
+                      "name":  "Build Reminder Messages",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       944,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "mode":  "runOnceForAllItems",
+                                         "jsCode":  "// Cross-checks due reminders against live Jellyfin index and builds Telegram HTML messages + buttons\nconst esc = (s) =\u003e String(s ?? \u0027\u0027).replace(/\u0026/g, \u0027\u0026amp;\u0027).replace(/\u003c/g, \u0027\u0026lt;\u0027).replace(/\u003e/g, \u0027\u0026gt;\u0027);\nconst jfPayload = $(\u0027Fetch Jellyfin Library Index\u0027).first().json || {};\nconst jfItems = Array.isArray(jfPayload.Items) ? jfPayload.Items : [];\n\nconst movieIds = new Set();\nconst tvIds = new Set();\nfor (const it of jfItems) {\n  const tid = String(it?.ProviderIds?.Tmdb || \u0027\u0027).trim();\n  if (!tid) continue;\n  if (it.Type === \u0027Movie\u0027) movieIds.add(tid);\n  if (it.Type === \u0027Series\u0027) tvIds.add(tid);\n}\n\nconst out = [];\nfor (const item of $(\u0027Filter Due Reminders\u0027).all()) {\n  const r = item.json;\n  const isTv = r.mediaType === \u0027tv\u0027;\n  const tmdbId = String(r.tmdbId || \u0027\u0027).trim();\n  const title = String(r.title || \u0027Contenido\u0027).trim();\n  const year = String(r.year || \u0027N/D\u0027).trim();\n  const inJf = isTv ? tvIds.has(tmdbId) : movieIds.has(tmdbId);\n\n  if (!isTv \u0026\u0026 inJf) {\n    out.push({\n      json: {\n        id: r.id,\n        chatId: r.chatId,\n        hasButtons: false,\n        text: [\n          \u0027🎉 \u003cb\u003e¡Buenas noticias!\u003c/b\u003e\u0027,\n          \u0027\u0027,\n          \u0027La película que guardaste para hoy ya está disponible en Jellyfin:\u0027,\n          `🎬 \u003cb\u003e${esc(title)}\u003c/b\u003e (${esc(year)})`,\n          \u0027\u0027,\n          \u0027¡Lista para darle play! 🍿\u0027,\n        ].join(\u0027\\n\u0027),\n        reqLabel: \u0027\u0027,\n        reqCb: \u0027\u0027,\n        snzCb: \u0027\u0027,\n        delCb: \u0027\u0027,\n      },\n    });\n    continue;\n  }\n\n  const header = isTv ? \u0027⏰ \u003cb\u003eRecordatorio de serie\u003c/b\u003e\u0027 : \u0027⏰ \u003cb\u003eRecordatorio de película\u003c/b\u003e\u0027;\n  const body = isTv\n    ? (inJf\n        ? `Guardaste 🎬 \u003cb\u003e${esc(title)}\u003c/b\u003e (${esc(year)}) para hoy.\\n\u003ci\u003eYa aparece en Jellyfin, pero si te falta alguna temporada puedes elegirla aquí abajo\u003c/i\u003e 👇`\n        : `Guardaste 🎬 \u003cb\u003e${esc(title)}\u003c/b\u003e (${esc(year)}) para hoy.\\n¿Quieres elegir una temporada para solicitarla ahora? \u003ci\u003e(Vigencia para invitados: 7 días al estar disponible)\u003c/i\u003e`)\n    : `Guardaste 🎬 \u003cb\u003e${esc(title)}\u003c/b\u003e (${esc(year)}) para hoy.\\n¿Quieres solicitarla ahora? \u003ci\u003e(Vigencia para invitados: 3 días al estar disponible)\u003c/i\u003e`;\n\n  out.push({\n    json: {\n      id: r.id,\n      chatId: r.chatId,\n      hasButtons: true,\n      text: `${header}\\n\\n${body}`,\n      reqLabel: isTv ? \u0027✅ Elegir temporada\u0027 : \u0027✅ Solicitar ahora\u0027,\n      reqCb: `req|${isTv ? \u0027t\u0027 : \u0027m\u0027}|${tmdbId}|${year}`,\n      snzCb: `rem|snz|${r.id}`,\n      delCb: `rem|del|${r.id}`,\n    },\n  });\n}\nreturn out;"
+                                     }
+                  },
+                  {
+                      "id":  "79fc5256-879c-4834-a4a4-10068e9529e7",
+                      "name":  "If",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       800,
+                                       224
+                                   ],
+                      "parameters":  {
+
+                                     }
+                  },
+                  {
+                      "id":  "6df9086d-24e4-44aa-854f-7e007b504141",
+                      "name":  "Send Action Reminder",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1024,
+                                       128
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\"Build Reminder Messages\").item.json.chatId }}",
+                                         "text":  "={{ $(\"Build Reminder Messages\").item.json.text }}",
+                                         "replyMarkup":  "inlineKeyboard",
+                                         "inlineKeyboard":  {
+                                                                "rows":  [
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "={{ $(\"Build Reminder Messages\").item.json.reqLabel }}",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ $(\"Build Reminder Messages\").item.json.reqCb }}"
+                                                                                                                                      }
+                                                                                                             },
+                                                                                                             {
+                                                                                                                 "text":  "⏳ Posponer 3 días",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ $(\"Build Reminder Messages\").item.json.snzCb }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             },
+                                                                             {
+                                                                                 "row":  {
+                                                                                             "buttons":  [
+                                                                                                             {
+                                                                                                                 "text":  "🗑️ Quitar recordatorio",
+                                                                                                                 "additionalFields":  {
+                                                                                                                                          "callback_data":  "={{ $(\"Build Reminder Messages\").item.json.delCb }}"
+                                                                                                                                      }
+                                                                                                             }
+                                                                                                         ]
+                                                                                         }
+                                                                             }
+                                                                         ]
+                                                            },
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "retryOnFail":  true,
+                      "maxTries":  3,
+                      "waitBetweenTries":  5000,
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  },
+                  {
+                      "id":  "86856aad-8ee9-42a2-8f9e-41b8da2f7e0e",
+                      "name":  "Mark Reminder Sent",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       1248,
+                                       224
+                                   ],
+                      "parameters":  {
+                                         "operation":  "update",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "list",
+                                                             "value":  "YOUR_TABLE_ID_JELLYBOT_REMINDERS",
+                                                             "cachedResultName":  "jellybot_reminders"
+                                                         },
+                                         "matchType":  "allConditions",
+                                         "filters":  {
+                                                         "conditions":  [
+                                                                            {
+                                                                                "keyName":  "id",
+                                                                                "condition":  "eq",
+                                                                                "keyValue":  "={{ $(\"Build Reminder Messages\").item.json.id }}"
+                                                                            }
+                                                                        ]
+                                                     },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "value":  {
+                                                                       "status":  "sent"
+                                                                   },
+                                                         "matchingColumns":  [
+
+                                                                             ],
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "status",
+                                                                            "displayName":  "status",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true
+                                                                        }
+                                                                    ]
+                                                     },
+                                         "options":  {
+
+                                                     }
+                                     }
+                  },
+                  {
+                      "id":  "19e996e9-aa5e-4f0d-908c-fc1741b3ff0c",
+                      "name":  "Send Available Notice",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1024,
+                                       320
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "={{ $(\"Build Reminder Messages\").item.json.chatId }}",
+                                         "text":  "={{ $(\"Build Reminder Messages\").item.json.text }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "HTML"
+                                                              }
+                                     },
+                      "retryOnFail":  true,
+                      "maxTries":  3,
+                      "waitBetweenTries":  5000,
+                      "onError":  "continueRegularOutput",
+                      "credentials":  {
+                                          "telegramApi":  {
+                                                              "id":  "YOUR_TELEGRAM_CREDENTIAL_ID",
+                                                              "name":  "Telegram account"
+                                                          }
+                                      }
+                  }
+              ],
+    "connections":  {
+                        "Every Hour (:00)":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Load Pending Reminders",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Load Pending Reminders":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Filter Due Reminders",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Filter Due Reminders":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Fetch Jellyfin Library Index",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Fetch Jellyfin Library Index":  {
+                                                             "main":  [
+                                                                          [
+                                                                              {
+                                                                                  "node":  "Build Reminder Messages",
+                                                                                  "type":  "main",
+                                                                                  "index":  0
+                                                                              }
+                                                                          ]
+                                                                      ]
+                                                         },
+                        "Build Reminder Messages":  {
+                                                        "main":  [
+                                                                     [
+                                                                         {
+                                                                             "node":  "If",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ]
+                                                                 ]
+                                                    },
+                        "If":  {
+                                   "main":  [
+                                                [
+                                                    {
+                                                        "node":  "Send Action Reminder",
+                                                        "type":  "main",
+                                                        "index":  0
+                                                    }
+                                                ],
+                                                [
+                                                    {
+                                                        "node":  "Send Available Notice",
+                                                        "type":  "main",
+                                                        "index":  0
+                                                    }
+                                                ]
+                                            ]
+                               },
+                        "Send Action Reminder":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Mark Reminder Sent",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Send Available Notice":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Mark Reminder Sent",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  }
+                    },
+    "settings":  {
+                     "timezone":  "America/Mexico_City",
+                     "saveDataSuccessExecution":  "none",
+                     "errorWorkflow":  "QoU5pg7r56mWUqYC",
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true
+                 },
+    "nodeGroups":  [
+                       {
+                           "id":  "cb468ae9-a404-4a4c-981b-c33c17fc6e7c",
+                           "name":  "Check Due Reminders",
+                           "nodeNames":  [
+                                             "Load Pending Reminders",
+                                             "Filter Due Reminders",
+                                             "Fetch Jellyfin Library Index",
+                                             "Build Reminder Messages"
+                                         ],
+                           "description":  "Loads pending reminders, filters due timestamps, cross-checks Jellyfin, and builds HTML cards."
+                       },
+                       {
+                           "id":  "82e80bd1-a833-43e8-8d36-becba0ce461b",
+                           "name":  "Deliver \u0026 Mark Sent",
+                           "nodeNames":  [
+                                             "If",
+                                             "Send Action Reminder",
+                                             "Send Available Notice",
+                                             "Mark Reminder Sent"
+                                         ],
+                           "description":  "Sends interactive request/snooze reminder or available notice via Telegram, then marks row sent."
+                       }
+                   ],
+    "tags":  [
+                 {
+                     "id":  "Tgtk7LFjxaVt6YxE",
+                     "name":  "jellybot"
+                 },
+                 {
+                     "id":  "ee4gWywDQUqhEwDA",
+                     "name":  "scheduled"
+                 },
+                 {
+                     "id":  "kEq8W2VPPmWCnH2n",
+                     "name":  "reminders"
+                 }
+             ]
+}

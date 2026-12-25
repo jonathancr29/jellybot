@@ -89,7 +89,10 @@
                       "parameters":  {
                                          "promptType":  "define",
                                          "text":  "={{ (() =\u003e {\n  const it = $(\u0027Filter Cinema Candidates\u0027).first().json;\n  if (it.hasFacts) {\n    return `Hoy es ${it.dateHuman} de ${it.currentYear}. Elige UN SOLO hecho o cumpleaños MUY famoso e interesante del mundo del cine o la televisión de la lista verificada de abajo (prioriza actores/actrices muy reconocidos, directores famosos o estrenos icónicos).\n\nNacimientos verificados hoy:\n${it.birthsText || \u0027(ninguno)\u0027}\n\nEventos verificados hoy:\n${it.eventsText || \u0027(ninguno)\u0027}\n\nReglas estrictas:\n1. Usa ÚNICAMENTE un dato que aparezca arriba; NO inventes fechas, premios ni películas que no sean 100% reales.\n2. Escribe en español natural (estilo mexicano amigable y cinéfilo), máximo 3 líneas cortas.\n3. Empieza EXACTAMENTE con: 🎞️ \u003cb\u003eDato cinéfilo de hoy (${it.dateHuman})\u003c/b\u003e\n4. Usa SOLO HTML simple de Telegram (\u003cb\u003e, \u003ci\u003e); PROHIBIDO usar Markdown (**, *, #).\n5. Termina con una pregunta corta e interactiva invitando a preguntar por alguna peli o serie en Jellyfin (NUNCA menciones Seerr).\n6. Devuelve SOLO el texto final listo para enviar a Telegram.`;\n  }\n  return `Hoy es ${it.dateHuman} de ${it.currentYear}. Comparte UNA curiosidad real y verificada sobre una película o serie muy famosa (sin inventar aniversarios ni cumpleaños de hoy). Empieza con: 🎞️ \u003cb\u003eDato cinéfilo de hoy (${it.dateHuman})\u003c/b\u003e. Máximo 3 líneas en español amigable usando SOLO HTML simple (\u003cb\u003e, \u003ci\u003e), sin Markdown, y cierra invitando a buscarla en Jellyfin (sin mencionar Seerr).`;\n})() }}"
-                                     }
+                                     },
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  5000
                   },
                   {
                       "id":  "ff327ec1-bc89-4420-9407-551114b2a109",
@@ -101,7 +104,7 @@
                                        336
                                    ],
                       "parameters":  {
-                                         "modelName":  "models/gemini-3.5-flash-lite",
+                                         "modelName":  "models/gemini-3.1-flash-lite",
                                          "options":  {
                                                          "temperature":  0.4,
                                                          "maxOutputTokens":  350

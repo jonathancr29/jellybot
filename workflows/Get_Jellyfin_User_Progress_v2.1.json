@@ -246,6 +246,25 @@
                      "executionOrder":  "v1",
                      "availableInMCP":  true,
                      "errorWorkflow":  "QoU5pg7r56mWUqYC",
-                     "timezone":  "America/Mexico_City"
+                     "timezone":  "America/Mexico_City",
+                     "saveDataSuccessExecution":  "none"
+                 },
+    "tags":  [
+                 {
+                     "id":  "ibnZfVzrDJMRfJaR",
+                     "name":  "subworkflow"
+                 },
+                 {
+                     "id":  "tILyjgpgAAFVyjBs",
+                     "name":  "jellyfin"
+                 },
+                 {
+                     "id":  "wroVXzTicKAAOYyx",
+                     "name":  "tool"
+                 },
+                 {
+                     "id":  "D5lacWsRnxFJNR2w",
+                     "name":  "jellybot2.1"
                  }
+             ]
 }

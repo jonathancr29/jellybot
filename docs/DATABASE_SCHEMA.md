@@ -1,13 +1,13 @@
 # JellyBot · n8n Data Tables Schema
 
-Create these **5 Data Tables** in your n8n instance before importing the workflows.
+Create these **6 Data Tables** in your n8n instance before importing the workflows.
 *(n8n automatically manages `id`, `createdAt`, and `updatedAt` on every table — do not create them manually.)*
 
 ---
 
-## 1. `jellybot_users` (24 columns)
+## 1. `jellybot_users` (23 columns)
 
-Stores Telegram user identity, access control, Jellyfin/Seerr links, AI query balance, preferences, recycling tier, and temporary guided-login state (never passwords).
+Stores Telegram user identity, access control, Jellyfin/Seerr links, AI query balance, preferences, ReciCard tier, and temporary guided-step state (never passwords).
 
 | Column | Type | Purpose |
 |---|---|---|
@@ -30,8 +30,7 @@ Stores Telegram user identity, access control, Jellyfin/Seerr links, AI query ba
 | `lastInteractionAt` | `string` | ISO timestamp of last user message |
 | `recyclePoints` | `number` | Recycling points (`0..10`) |
 | `rewardTier` | `number` | `0` (Base), `1` (Plata), `2` (Oro) |
-| `bonusMovieCredits` | `number` | Legacy field (unused in tiered reward model) |
-| `loginStep` | `string` | Ephemeral `"user\|<epochMs>"` or `"pass\|<epochMs>"` (10-min TTL) |
+| `loginStep` | `string` | Ephemeral `"user\|<epochMs>"`, `"pass\|<epochMs>"`, or `"report\|<epochMs>"` (10-min TTL) |
 | `pendingLoginUser` | `string` | Ephemeral username during 2-step login (cleared immediately) |
 | `lastTriviaDate` | `string` | `YYYY-MM-DD` local date of last trivia sent |
 | `timezone` | `string` | Optional IANA timezone (default `America/Mexico_City`) |
@@ -65,7 +64,7 @@ Tracks the lifecycle of movie and TV season requests, episode notifications, exp
 
 ## 3. `jellybot_reports` (6 columns)
 
-User-to-admin issue/support tickets (`/reportar` & `/responder`).
+User-to-admin issue/support tickets (`/msg` for guests & `/reply` for admin).
 
 | Column | Type | Purpose |
 |---|---|---|
@@ -100,3 +99,21 @@ Cooperative lock and idempotency checkpoints for safe media deletion (`Delete Me
 | `state` | `string` | `locked`, `verified`, `idle`, etc. |
 | `owner` | `string` | n8n `$execution.id` owning the lock/checkpoint |
 | `details` | `string` | Optional metadata / status notes |
+
+---
+
+## 6. `jellybot_reminders` (9 columns)
+
+Scheduled request reminders (`/alarmas` and `⏰ Para después` button), checked daily at 10:00 AM by `Process Scheduled Media Reminders v2.1`.
+
+| Column | Type | Purpose |
+|---|---|---|
+| `chatId` | `string` | User's Telegram chat ID |
+| `userName` | `string` | User's display name |
+| `mediaType` | `string` | `movie` or `tv` |
+| `tmdbId` | `string` | TMDB numeric ID |
+| `title` | `string` | Localized title |
+| `year` | `string` | Release year |
+| `season` | `number` | Season number for TV reminders (`0` for movies) |
+| `remindAt` | `string` | ISO date (`YYYY-MM-DD`) when the reminder fires at 10:00 AM |
+| `status` | `string` | `pending`, `sent`, or `canceled` |

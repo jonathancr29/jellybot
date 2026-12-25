@@ -19,7 +19,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/n8n-22%20Modular%20Workflows-EA4B71?style=flat-square" alt="n8n" />
+    <img src="https://img.shields.io/badge/n8n-23%20Modular%20Workflows-EA4B71?style=flat-square" alt="n8n" />
     <img src="https://img.shields.io/badge/Telegram-Bot%20API-26A5E4?style=flat-square" alt="Telegram" />
     <img src="https://img.shields.io/badge/AI-Gemini%20Flash%20Lite-4285F4?style=flat-square" alt="Gemini" />
     <img src="https://img.shields.io/badge/License-GPLv3-blue?style=flat-square" alt="License: GPLv3" />
@@ -53,14 +53,14 @@ Managing a private home media server for family and friends usually means sharin
     </td>
     <td align="center" width="50%">
       <img src="assets/preview-requests.png" alt="Live Requests Queue and ETA" width="320" /><br />
-      <strong>Live Download Tracking (<code>/requests</code>)</strong><br />
-      <sub>Real % + ETA from Radarr/Sonarr/qBittorrent &amp; expiry dates</sub>
+      <strong>Live Download Tracking (<code>/pedidos</code>)</strong><br />
+      <sub>Real % + ETA from Radarr/Sonarr/qBittorrent, expiry dates &amp; inline Watching Now tab</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
       <img src="assets/preview-recycle.png" alt="Tiered Recycling Program" width="320" /><br />
-      <strong>Recycling Rewards (<code>/reciclaje</code>)</strong><br />
+      <strong>ReciCard Rewards (<code>/recicard</code>)</strong><br />
       <sub>Post-watch cleanup prompts &amp; automatic Seerr quota upgrades</sub>
     </td>
     <td align="center" width="50%">
@@ -75,11 +75,11 @@ Managing a private home media server for family and friends usually means sharin
 
 ## Key Features
 
-- **Natural-Language Discovery (AI Agent):** Search by vague plot (*"that movie about a robot cleaning up trash"*), ask about franchises, browse cinema releases (`/cartelera`), or get personalized recommendations (`/recomendar`) backed by real live tool calls (Jellyfin + TMDB — never hallucinated).
+- **Natural-Language Discovery & TV Episode Intelligence (AI Agent):** Search by vague plot (*"that movie about a robot cleaning up trash"*), ask about franchises, browse Mexico cinema releases & weekly trends (`/trending`), or get personalized recommendations backed by live Jellyfin + TMDB calls (never hallucinated). For TV series, JellyBot cross-checks **actual Jellyfin episodes per season** against TMDB's last aired and next-episode release dates, replying in clean plain text when an upcoming episode hasn't aired yet. Includes dual-model fallback (`gemini-3.5-flash-lite` + `gemini-3.1-flash-lite`) and conditional prompt compression.
 - **2-Step Guided Telegram Login (`ForceReply`):** Non-technical users tap **`🔐 Iniciar sesión con Jellyfin`**, enter their username, then their password. The password message is deleted immediately, never stored in any table, and authenticated via a zero-log sub-workflow.
-- **One-Tap Requests & Season Picker:** Rich poster cards with synopses, YouTube trailer links, availability status, single-season selectors for TV shows, and admin approval buttons (`✅ Approve` / `❌ Reject`) that avoid API-key auto-approval bugs.
-- **Live Download Tracking (`/requests`):** Real-time progress `%` and ETA from qBittorrent via Radarr/Sonarr, plus distinction between *in theaters*, *upcoming release*, *downloading*, *importing*, and *available*.
-- **Automatic Guest Expiration & Tiered Recycling Program (`/reciclaje`):**
+- **One-Tap Requests, Season Picker & Scheduled Reminders (`/alarmas`):** Rich poster cards with synopses, YouTube trailer links, availability status, single-season selectors, **`⏰ Para después`** reminder scheduling (`This Friday`, `In 3/7/14 days` at 10:00 AM — up to 5 active reminders per guest), shared-request deduplication, and admin approval buttons (`✅ Approve` / `❌ Reject`) that avoid API-key auto-approval bugs.
+- **Live Download Tracking & Watching Now (`/pedidos`):** Real-time progress `%` and ETA from qBittorrent via Radarr/Sonarr, distinction between *in theaters*, *upcoming*, *downloading*, *importing*, and *available*, plus an inline **`▶️ Viendo ahora`** tab and bidirectional reconciliation with Jellyfin watched-state checks.
+- **Automatic Guest Expiration & ReciCard Tiered Recycling (`/recicard`):**
   - Guest requests expire automatically (**3 days** for movies, **7 days** for TV seasons) with a 24h warning and a **`📌 Conservar`** button for admins.
   - Once a guest finishes watching a movie or fully-aired season in Jellyfin (`>= 10 min` ago), JellyBot offers to free disk space early in exchange for points:
     - 🎬 Movie recycled: **`+1 pt`** · 📺 TV season recycled: **`+2 pts`** · ⏳ Expired without recycling: **`-1 pt`**
@@ -87,15 +87,15 @@ Managing a private home media server for family and friends usually means sharin
     - **🥈 Plata (`5–9 pts`):** `2 movies / 7d` · `1 season / 7d`
     - **🥇 Oro (`10 pts`):** `3 movies / 7d` · `2 seasons / 10d`
   - Quotas update automatically in Seerr (while protecting admin-set unlimited or higher custom quotas).
-- **Safe Shared-Media Deletion:** Before deleting files on expiry or recycling, `Delete Media From Arr And Seerr` checks whether another active guest requested the same title/season — if shared, files stay intact while the user's request closes cleanly.
+- **Safe Shared-Media Deletion & Instant Button UX:** Before deleting files on expiry or recycling, `Delete Media From Arr And Seerr` checks whether another active guest requested the same title/season — if shared, files stay intact while the user's request closes cleanly. A single entry-point `answerCallbackQuery` node dismisses Telegram button spinners in `<150 ms` across all 23 callback routes.
 - **Daily Cinema Trivia & Watch Profiles:** Nightly watch-history summaries improve recommendations, and verified daily film/TV trivia from Wikipedia *On This Day* adds personality once per day during daytime hours.
-- **Admin Toolkit inside Telegram:** `/status` (live health of Jellyfin, Seerr, Radarr, Sonarr, Prowlarr, qBittorrent), `/usuarios`, `/perfil <user>`, `/requests todos`, `/sync`, `/anuncio`, `/ofrecerreciclaje`, `/asignar`, `/cuotaseerr` (`/movcuota`, `/tvcuota`), `/resetcuota`, `/resetseerr`, `/responder`, and centralized error alerts (`Notify Workflow Error`).
+- **Role-Aware Menus & Admin Toolkit inside Telegram:** Clean 8-command guest menu (`/recientes`, `/trending`, `/pedidos`, `/alarmas`, `/msg`, `/recicard`, `/perfil`, `/ayuda`) and private 10-command admin menu via `scope: chat`: `/admin` interactive panel, `/status` (6-service live health + inline `🔁 Sincronizar pedidos`), `/usuarios`, `/perfil <user>`, `/pedidos todos`, `/msg <user|todos>`, `/cuota`, `/reset`, `/resetia`, `/recicla`, `/asignar`, `/reply` (all returning 1-tap copyable templates when sent empty), and centralized error alerts (`Notify Workflow Error`).
 
 ---
 
 ## Architecture Overview
 
-JellyBot v2.1 consists of **22 modular n8n workflows** (`506` nodes total) backed by **5 n8n Data Tables**:
+JellyBot v2.1 consists of **23 modular n8n workflows** (`532` nodes total) backed by **6 n8n Data Tables**:
 
 ```mermaid
 flowchart LR
@@ -104,14 +104,14 @@ flowchart LR
         TG_A["Admin"]
     end
 
-    subgraph N8N["n8n Self-Hosted (22 Modular Workflows)"]
-        ORCH["JellyBot v2.1\nOrchestrator & 18-Route Button Router"]
-        FAST["0-Token Commands\n/start, /login, /requests, /reciclaje, /perfil, /status"]
-        ADMIN["Handle Admin Commands v2.1\n9 Admin Routes"]
-        AGENT["Gemini AI Agent\nNatural-Language Discovery & Recommendations"]
+    subgraph N8N["n8n Self-Hosted (23 Modular Workflows)"]
+        ORCH["JellyBot v2.1\nOrchestrator & 23-Route Button Router"]
+        FAST["0-Token Commands\n/recientes, /pedidos, /alarmas, /recicard, /perfil, /status"]
+        ADMIN["Handle Admin Commands v2.1\n10 Admin Routes"]
+        AGENT["Gemini AI Agent\nNatural-Language Discovery & TV Sync"]
         HOOKS["Webhooks (X-Webhook-Secret)\nJellyfin Item Added & Seerr Events"]
-        CRONS["5 Scheduled Crons\nWatched Cleanup, Expiry, Sync, Profiles, Trivia"]
-        DB[("5 n8n Data Tables\nusers · requests · reports · trivia · ops")]
+        CRONS["6 Scheduled Crons\nReminders, Watched, Expiry, Sync, Profiles, Trivia"]
+        DB[("6 n8n Data Tables\nusers · requests · reports · reminders · trivia · ops")]
     end
 
     subgraph External["AI & Metadata"]
@@ -157,13 +157,13 @@ flowchart LR
 
 | Category | Workflows | Purpose |
 |---|---|---|
-| **Orchestrator** | `JellyBot v2.1` | Telegram trigger, access gate, 2-step `ForceReply` login, quick commands (0 AI tokens), Gemini AI Agent, and 18-route inline button router. |
-| **Admin Sub-workflow** | `Handle Admin Commands v2.1` | Admin-only 9-route command hub (`/usuarios`, `/asignar`, `/cuotaseerr`, `/responder`, `/resetseerr`, `/sync`, `/resetcuota`, `/anuncio`, `/ofrecerreciclaje`). |
-| **AI Tools (3)** | `Query Jellyfin Library`, `Search TMDB and Check Jellyfin`, `Get Jellyfin User Progress` | Live read-only sub-workflows invoked by the Gemini agent. |
+| **Orchestrator** | `JellyBot v2.1` | Telegram trigger, access gate, 2-step `ForceReply` login, quick commands (0 AI tokens), Gemini AI Agent (dual fallback), instant callback spinner, and 23-route inline button router. |
+| **Admin Sub-workflow** | `Handle Admin Commands v2.1` | Admin-only 10-route command hub (`/admin`, `/usuarios`, `/asignar`, `/cuota`, `/reply`, `/reset`, `/sync`, `/resetia`, `/msg`, `/recicla`). |
+| **AI Tools (3)** | `Query Jellyfin Library`, `Search TMDB and Check Jellyfin`, `Get Jellyfin User Progress` | Live read-only sub-workflows invoked by the Gemini agent (including per-season Jellyfin episode sync & TMDB air dates). |
 | **Requests & Rewards (5)** | `Authenticate Seerr User`, `Get Seerr User Quota`, `Create Seerr Media Request`, `Reset Seerr User Requests`, `Apply Reward Tier Update` | Seerr authentication, quota reads/writes, tier upgrades/demotions, and request creation. |
-| **Live Views & Health (2)** | `Format Requests Status View`, `Check Media Server Status` | Live Radarr/Sonarr download ETA and multi-service server health checks. |
-| **Webhooks (2)** | `Notify Seerr Events via Telegram`, `Notify Jellyfin Item Added via Telegram` | Header-authenticated (`X-Webhook-Secret`) real-time notifications + episode tracking + guest expiry. |
-| **Scheduled Crons (5)** | `Check Watched Guest Requests`, `Clean Up Expired Guest Requests`, `Sync Requests With Jellyfin And Arr`, `Sync Jellyfin Watch Profiles`, `Generate Daily Cinema Trivia` | Automated recycling prompts, expiration cleanup with `-1 pt` decay, manual-deletion reconciliation, watch profiles, and daily trivia. |
+| **Live Views & Health (2)** | `Format Requests Status View`, `Check Media Server Status` | Live Radarr/Sonarr download ETA and 6-service server health checks. |
+| **Webhooks (2)** | `Notify Seerr Events via Telegram`, `Notify Jellyfin Item Added via Telegram` | Header-authenticated (`X-Webhook-Secret`) multi-user fan-out notifications, episode tracking, and guest expiry. |
+| **Scheduled Crons (6)** | `Process Scheduled Media Reminders`, `Check Watched Guest Requests`, `Clean Up Expired Guest Requests`, `Sync Requests With Jellyfin And Arr`, `Sync Jellyfin Watch Profiles`, `Generate Daily Cinema Trivia` | Daily 10:00 AM request reminders, recycling prompts, expiration cleanup (`-1 pt`), bidirectional reconciliation, watch profiles, and daily trivia. |
 | **Shared Services (3)** | `Delete Media From Arr And Seerr`, `Send Daily Cinema Trivia If Due`, `Notify Workflow Error` | Safe concurrency-locked deletion, trivia delivery guard, and centralized admin error alerting. |
 
 ---
@@ -190,11 +190,11 @@ Create these credentials in n8n (no secrets are stored inside workflow JSONs):
 7. `Google Gemini(PaLM) Api account` (`googlePalmApi`)
 8. `JellyBot Webhook Secret` (`httpHeaderAuth` — header `X-Webhook-Secret`)
 
-### 3. Create the 5 Data Tables
-Follow [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) to create `jellybot_users`, `jellybot_requests`, `jellybot_reports`, `jellybot_daily_trivia`, and `jellybot_operations`.
+### 3. Create the 6 Data Tables
+Follow [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) to create `jellybot_users`, `jellybot_requests`, `jellybot_reports`, `jellybot_daily_trivia`, `jellybot_operations`, and `jellybot_reminders`.
 
 ### 4. Import & Configure Workflows
-1. Import all 22 JSON files from `workflows/` into a dedicated folder in n8n.
+1. Import all 23 JSON files from `workflows/` into a dedicated folder in n8n.
 2. Replace placeholders in workflow nodes/expressions:
    - `YOUR_ADMIN_TELEGRAM_CHAT_ID` → your Telegram numeric chat ID
    - `http://YOUR_JELLYFIN_HOST:8096`, `http://YOUR_SEERR_HOST:5055`, `http://YOUR_RADARR_HOST:7878`, `http://YOUR_SONARR_HOST:8989`, `http://YOUR_PROWLARR_HOST:9696`, `http://YOUR_QBITTORRENT_HOST:8080`
@@ -208,8 +208,8 @@ Follow [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) to create `jellybot_us
 ## Scalability Roadmap (1,000–2,000 Users)
 
 JellyBot v2.1 runs smoothly on n8n Data Tables for private homelabs (1–25 users). For larger communities (target **1,000 users**, headroom up to **2,000**), the planned evolution is:
-1. **25–200 users:** Paginate `/usuarios` & `/requests todos`, replace `returnAll: true` reads with filtered queries, sync watch profiles only for recently active users, and archive old terminal rows.
-2. **200–2,000 users:** Migrate the 5 tables to **PostgreSQL** with real indexes & advisory locks, enable **n8n Queue Mode (Redis + 2–4 workers)**, cache Radarr/Sonarr queues & Jellyfin library metadata, move Gemini to a paid quota tier, and apply Telegram broadcast throttling.
+1. **25–200 users:** Paginate `/usuarios` & `/pedidos todos`, replace `returnAll: true` reads with filtered queries, sync watch profiles only for recently active users, and archive old terminal rows.
+2. **200–2,000 users:** Migrate the 6 tables to **PostgreSQL** with real indexes & advisory locks, enable **n8n Queue Mode (Redis + 2–4 workers)**, cache Radarr/Sonarr queues & Jellyfin library metadata, move Gemini to a paid quota tier, and apply Telegram broadcast throttling.
 
 ---
 

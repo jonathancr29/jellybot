@@ -57,6 +57,9 @@
                                      },
                       "onError":  "continueRegularOutput",
                       "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "httpHeaderAuth":  {
                                                                  "id":  "YOUR_SEERR_CREDENTIAL_ID",
@@ -90,6 +93,9 @@
                                      },
                       "onError":  "continueRegularOutput",
                       "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "httpHeaderAuth":  {
                                                                  "id":  "YOUR_SEERR_CREDENTIAL_ID",
@@ -203,6 +209,9 @@
                                      },
                       "onError":  "continueRegularOutput",
                       "executeOnce":  true,
+                      "retryOnFail":  true,
+                      "maxTries":  2,
+                      "waitBetweenTries":  1500,
                       "credentials":  {
                                           "httpHeaderAuth":  {
                                                                  "id":  "YOUR_SEERR_CREDENTIAL_ID",
