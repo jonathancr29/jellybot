@@ -655,7 +655,7 @@
             <span class="s-sub" id="scTvSub">Request single season</span>
           </button>
           <button class="scenario-btn" onclick="runScenario('requests')">
-            <span class="s-title" id="scReqTitle">📥 /requests Live</span>
+            <span class="s-title" id="scReqTitle">📥 /pedidos Live</span>
             <span class="s-sub" id="scReqSub">Real % + ETA + In theaters</span>
           </button>
           <button class="scenario-btn" onclick="runScenario('recycle_prompt')">
@@ -694,7 +694,7 @@
       <div>
         <div class="section-label" id="stackLabel">Self-Hosted Stack</div>
         <div class="stack-pills">
-          <span class="stack-pill">n8n (22 workflows)</span>
+          <span class="stack-pill">n8n (23 workflows)</span>
           <span class="stack-pill">Telegram Bot API</span>
           <span class="stack-pill">Google Gemini</span>
           <span class="stack-pill">Jellyfin</span>
@@ -730,7 +730,7 @@
       <div class="quick-bar" id="quickBar"></div>
 
       <form class="tg-composer" onsubmit="handleUserSubmit(event)">
-        <input class="tg-input" id="chatInput" type="text" autocomplete="off" placeholder="Type a command (/requests, /reciclaje) or movie plot..." />
+        <input class="tg-input" id="chatInput" type="text" autocomplete="off" placeholder="Type a command (/pedidos, /recicard) or movie plot..." />
         <button class="tg-send" type="submit" id="sendBtn">Send</button>
       </form>
     </section>
@@ -817,9 +817,9 @@
         scMovieSub: 'Poster + Request + Trailer',
         scTvTitle: '📺 TV Season Picker',
         scTvSub: 'Request single season',
-        scReqTitle: '📥 /requests Live',
+        scReqTitle: '📥 /pedidos Live',
         scReqSub: 'Real % + ETA + In theaters',
-        scRecTitle: '♻️ Recycle (+2 pts)',
+        scRecTitle: '♻️ ReciCard (+2 pts)',
         scRecSub: 'Upgrade Base → Silver!',
         scProfTitle: '👤 /perfil',
         scProfSub: 'Quotas, tier & tastes',
@@ -831,10 +831,10 @@
         botSubtitle: 'online · simulated sandbox',
         resetBtn: '↺ Reset',
         sendBtn: 'Send',
-        placeholder: 'Type a command (/requests, /reciclaje) or movie plot...',
+        placeholder: 'Type a command (/pedidos, /recicard) or movie plot...',
         roleGuest: '👤 Guest',
         roleAdmin: '🛡️ Admin',
-        chips: ['The Matrix Reloaded', 'robot cleaning trash', '/requests', '/reciclaje', '/perfil', '/status']
+        chips: ['The Matrix Reloaded', 'robot cleaning trash', '/pedidos', '/recicard', '/perfil', '/status']
       },
       es: {
         heroTitle: 'Prueba JellyBot en tu Navegador',
@@ -846,9 +846,9 @@
         scMovieSub: 'Póster + Solicitar + Tráiler',
         scTvTitle: '📺 Selector de Temporada',
         scTvSub: 'Pedir 1 temporada de serie',
-        scReqTitle: '📥 /requests en Vivo',
+        scReqTitle: '📥 /pedidos en Vivo',
         scReqSub: '% real + ETA + En cines',
-        scRecTitle: '♻️ Reciclar (+2 pts)',
+        scRecTitle: '♻️ ReciCard (+2 pts)',
         scRecSub: '¡Sube de Base a Plata!',
         scProfTitle: '👤 /perfil',
         scProfSub: 'Cuotas, nivel y gustos',
@@ -860,10 +860,10 @@
         botSubtitle: 'en línea · entorno simulado',
         resetBtn: '↺ Reiniciar',
         sendBtn: 'Enviar',
-        placeholder: 'Escribe un comando (/requests, /reciclaje) o una trama...',
+        placeholder: 'Escribe un comando (/pedidos, /recicard) o una trama...',
         roleGuest: '👤 Invitado',
         roleAdmin: '🛡️ Admin',
-        chips: ['Matrix recargado', 'robot que limpia basura', '/requests', '/reciclaje', '/perfil', '/status']
+        chips: ['Matrix recargado', 'robot que limpia basura', '/pedidos', '/recicard', '/perfil', '/status']
       }
     };
 
@@ -1066,7 +1066,7 @@
           ],
           [
             { label: es ? '🎬 Buscar Matrix' : '🎬 Search Matrix', onClick: () => runScenario('search_movie') },
-            { label: '📥 /requests', onClick: () => runScenario('requests') }
+            { label: '📥 /pedidos', onClick: () => runScenario('requests') }
           ]
         ]
       });
@@ -1172,8 +1172,8 @@
       if (isAdmin) {
         addBotMsg({
           html: es
-            ? `✅ <strong>Solicitud aprobada automáticamente</strong> (#${id})<br>🎬 <strong>${title}</strong> enviada a ${type === 'tv' ? 'Sonarr' : 'Radarr'}.<br><em>Usa <code>/requests</code> para seguir el progreso en vivo.</em>`
-            : `✅ <strong>Request auto-approved</strong> (#${id})<br>🎬 <strong>${title}</strong> sent to ${type === 'tv' ? 'Sonarr' : 'Radarr'}.<br><em>Use <code>/requests</code> to track live progress.</em>`
+            ? `✅ <strong>Solicitud aprobada automáticamente</strong> (#${id})<br>🎬 <strong>${title}</strong> enviada a ${type === 'tv' ? 'Sonarr' : 'Radarr'}.<br><em>Usa <code>/pedidos</code> para seguir el progreso en vivo.</em>`
+            : `✅ <strong>Request auto-approved</strong> (#${id})<br>🎬 <strong>${title}</strong> sent to ${type === 'tv' ? 'Sonarr' : 'Radarr'}.<br><em>Use <code>/pedidos</code> to track live progress.</em>`
         });
       } else {
         addBotMsg({
@@ -1354,10 +1354,10 @@
         addUserMsg('Silo');
         setTimeout(() => showMovieCard('silo'), 220);
       } else if (name === 'requests') {
-        addUserMsg('/requests');
+        addUserMsg('/pedidos');
         setTimeout(() => showRequests(), 180);
       } else if (name === 'recycle_prompt') {
-        addUserMsg('/reciclaje');
+        addUserMsg('/recicard');
         setTimeout(() => showRecycleProgram(), 180);
       } else if (name === 'perfil') {
         addUserMsg('/perfil');
@@ -1420,8 +1420,8 @@
           addSystemPill(es ? '🛡️ Mensaje con contraseña borrado al instante por seguridad' : '🛡️ Password message deleted immediately for privacy');
           addBotMsg({
             html: es
-              ? `✅ <strong>¡Sesión iniciada correctamente!</strong><br>Tu cuenta de Jellyfin (<code>${escapeHtml(user)}</code>) quedó vinculada con Seerr.<br><br>Ya puedes buscar películas o consultar <code>/perfil</code> y <code>/requests</code>.`
-              : `✅ <strong>Signed in successfully!</strong><br>Your Jellyfin account (<code>${escapeHtml(user)}</code>) is now linked with Seerr.<br><br>You can now search movies or check <code>/perfil</code> and <code>/requests</code>.`
+              ? `✅ <strong>¡Sesión iniciada correctamente!</strong><br>Tu cuenta de Jellyfin (<code>${escapeHtml(user)}</code>) quedó vinculada con Seerr.<br><br>Ya puedes buscar películas o consultar <code>/perfil</code> y <code>/pedidos</code>.`
+              : `✅ <strong>Signed in successfully!</strong><br>Your Jellyfin account (<code>${escapeHtml(user)}</code>) is now linked with Seerr.<br><br>You can now search movies or check <code>/perfil</code> and <code>/pedidos</code>.`
           });
         }, 420);
         return;
@@ -1432,7 +1432,7 @@
 
       if (lower.startsWith('/start') || lower.startsWith('/login')) {
         setTimeout(() => startGuidedLogin(), 180);
-      } else if (lower.startsWith('/req')) {
+      } else if (lower.startsWith('/ped') || lower.startsWith('/req')) {
         setTimeout(() => showRequests(), 180);
       } else if (lower.startsWith('/rec') || lower.includes('recompensa') || lower.includes('reward') || lower.includes('recicl')) {
         setTimeout(() => showRecycleProgram(), 180);
@@ -1450,8 +1450,8 @@
         setTimeout(() => {
           addBotMsg({
             html: es
-              ? `🤖 En este demo simulado puedes probar títulos como <strong>Matrix recargado</strong>, <strong>Silo</strong>, <em>"robot que limpia basura"</em>, o comandos como <code>/requests</code>, <code>/reciclaje</code>, <code>/perfil</code> y <code>/status</code>.`
-              : `🤖 In this offline demo, try titles like <strong>The Matrix Reloaded</strong>, <strong>Silo</strong>, <em>"robot cleaning trash"</em>, or commands like <code>/requests</code>, <code>/reciclaje</code>, <code>/perfil</code>, and <code>/status</code>.`
+              ? `🤖 En este demo simulado puedes probar títulos como <strong>Matrix recargado</strong>, <strong>Silo</strong>, <em>"robot que limpia basura"</em>, o comandos como <code>/pedidos</code>, <code>/recicard</code>, <code>/perfil</code> y <code>/status</code>.`
+              : `🤖 In this offline demo, try titles like <strong>The Matrix Reloaded</strong>, <strong>Silo</strong>, <em>"robot cleaning trash"</em>, or commands like <code>/pedidos</code>, <code>/recicard</code>, <code>/perfil</code>, and <code>/status</code>.`
           });
         }, 200);
       }

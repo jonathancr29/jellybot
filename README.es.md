@@ -42,7 +42,7 @@ Administrar un servidor privado de Jellyfin para familia y amigos suele implicar
 
 ## Vista previa y Demo Interactivo
 
-> **[🚀 Abrir el Demo Interactivo en el Navegador](https://jonathancr29.github.io/jellybot/?lang=es)** — prueba sin instalar nada el login guiado en 2 pasos, búsqueda con IA, `/requests` en vivo, reciclaje por niveles (`🌱 Base → 🥈 Plata`) y la vista Invitado vs Admin (con datos ficticios).
+> **[🚀 Abrir el Demo Interactivo en el Navegador](https://jonathancr29.github.io/jellybot/?lang=es)** — prueba sin instalar nada el login guiado en 2 pasos, búsqueda con IA, `/pedidos` en vivo, ReciCard por niveles (`🌱 Base → 🥈 Plata`) y la vista Invitado vs Admin (con datos ficticios).
 
 <table>
   <tr>

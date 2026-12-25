@@ -98,7 +98,7 @@ Cooperative lock and idempotency checkpoints for safe media deletion (`Delete Me
 | `rowKey` | `string` | Operation target key / lock key |
 | `state` | `string` | `locked`, `verified`, `idle`, etc. |
 | `owner` | `string` | n8n `$execution.id` owning the lock/checkpoint |
-| `details` | `string` | Optional metadata / status notes |
+| `detail` | `string` | Optional metadata / status notes |
 
 ---
 

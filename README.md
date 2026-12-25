@@ -42,7 +42,7 @@ Managing a private home media server for family and friends usually means sharin
 
 ## Preview & Interactive Demo
 
-> **[🚀 Launch the Interactive Browser Demo](https://jonathancr29.github.io/jellybot/)** — click through 2-step guided login, AI movie/TV search, live `/requests`, recycling tier upgrades (`🌱 Base → 🥈 Silver`), and Guest vs Admin views right in your browser (mock data, zero setup).
+> **[🚀 Launch the Interactive Browser Demo](https://jonathancr29.github.io/jellybot/)** — click through 2-step guided login, AI movie/TV search, live `/pedidos`, ReciCard tier upgrades (`🌱 Base → 🥈 Silver`), and Guest vs Admin views right in your browser (mock data, zero setup).
 
 <table>
   <tr>
